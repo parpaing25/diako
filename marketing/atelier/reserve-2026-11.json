@@ -1,0 +1,264 @@
+{
+ "cree_le": "2026-11-08",
+ "note": "Photos Wikimedia Commons nouvelles, regardées une à une sur planche le 08/11/2026. Auteur, licence et taille se relisent sur Commons à chaque fabrication ; ici, seulement le titre et ce que montre la photo.",
+ "reels": [
+  {
+   "cle": "nosy-komba",
+   "lien": "/lieu/nosy-komba",
+   "titre": "Nosy Komba",
+   "ou": "Île · Diana",
+   "emoji": "🏝️",
+   "photos": [
+    "File:Lémur negro (Eulemur macaco), Nosy Komba, Madagascar, 2025-09-12, DD 17.jpg",
+    "File:Nosy Komba, Madagascar, 2025-09-12, DD 05.jpg",
+    "File:Nosy Komba, Madagascar, 2025-09-12, DD 49.jpg",
+    "File:Nosy Komba, Madagascar, 2025-09-12, DD 58.jpg",
+    "File:Nosy Komba, Madagascar, 2025-09-12, DD 61.jpg"
+   ],
+   "situation": "Une île de la région Diana, face à Nosy Be."
+  },
+  {
+   "cle": "ifaty",
+   "lien": "/lieu/ifaty",
+   "titre": "Ifaty",
+   "ou": "Plage · Atsimo-Andrefana",
+   "emoji": "🏖️",
+   "photos": [
+    "File:Ifaty beach Madagascar.jpg",
+    "File:Canoes by Ifaty beach.jpg",
+    "File:Canoes Ifaty beach view.JPG",
+    "File:Sunset Ifaty.jpg",
+    "File:Mangily 08.JPG"
+   ],
+   "situation": "Une plage du sud-ouest, au nord de Toliara."
+  },
+  {
+   "cle": "nosy-iranja",
+   "lien": "/lieu/nosy-iranja",
+   "titre": "Nosy Iranja",
+   "ou": "Île · Diana",
+   "emoji": "🏝️",
+   "photos": [
+    "File:Nosy Iranja, Madagascar, 2025-09-17, DD 16.jpg",
+    "File:Nosy Iranja, Madagascar, 2025-09-17, DD 18.jpg",
+    "File:Nosy Iranja, Madagascar, 2025-09-17, DD 21.jpg",
+    "File:Nosy Iranja, Madagascar, 2025-09-17, DD 25.jpg",
+    "File:Nosy Iranja, Madagascar, 2025-09-17, DD 20.jpg"
+   ],
+   "situation": "Une île de la région Diana."
+  },
+  {
+   "cle": "evatra",
+   "lien": "/lieu/evatra",
+   "titre": "Evatra",
+   "ou": "Village · Anosy",
+   "emoji": "🌊",
+   "photos": [
+    "File:Vuurtoren Evatra I.jpg",
+    "File:Vuurtoren Evatra III.jpg",
+    "File:Oceanswel Evatra III.jpg",
+    "File:Evatra walk I.jpg",
+    "File:Evatra walk II.jpg"
+   ],
+   "situation": "Un village de la région Anosy, au bord de l'océan."
+  },
+  {
+   "cle": "montagne-des-francais",
+   "lien": "/site/montagne-des-francais",
+   "titre": "Montagne des Français",
+   "ou": "Réserve · Diana",
+   "emoji": "⛰️",
+   "photos": [
+    "File:Vue panoramique de Diego-Suarez du haut des Montagnes des Français (18183).jpg",
+    "File:Vue panoramique de Diego-Suarez du haut des Montagnes des Français.jpg",
+    "File:Vue panoramique de Diego-Suarez du haut des Montagnes des Français (85022).jpg",
+    "File:Adansonia sp. dans la Montagne des Français..jpg",
+    "File:Ruins of the barracks of the commander of Fort Anosiravo, at the summit of Ambohitrantsingy (formerly known as Montagne des Français), in Antsiranana, Madagascar.jpg"
+   ],
+   "situation": "Une réserve de la région Diana, au-dessus de la baie de Diego."
+  },
+  {
+   "cle": "ramena",
+   "lien": "/lieu/ramena",
+   "titre": "Ramena",
+   "ou": "Plage · Diana",
+   "emoji": "🏖️",
+   "photos": [
+    "File:Baie de pigeon-Ramena-Madagascar.jpg",
+    "File:La plage de Ramena à 20km d'Antsiranana 02.jpg",
+    "File:Baie de Sakalava 09.jpg",
+    "File:Ponton sur la Plage de Ramena, Diego-Suarez, Nord de Madagascar (80397).jpg",
+    "File:La plage Ramena Antsiranana Madagascar.jpg"
+   ],
+   "situation": "Une plage de la région Diana, près d'Antsiranana."
+  }
+ ],
+ "couvertures": {
+  "/lieu/nosy-komba": [
+   "File:Nosy Komba, Madagascar, 2025-09-12, DD 51.jpg",
+   "File:Nosy Komba, Madagascar, 2025-09-12, DD 57.jpg",
+   "File:Nosy Komba, Madagascar, 2025-09-12, DD 03.jpg"
+  ],
+  "/lieu/nosy-sakatia": [
+   "File:Nosy Sakatia, Madagascar, 2025-09-18, DD 02.jpg",
+   "File:Nosy Sakatia, Madagascar, 2025-09-18, DD 01.jpg",
+   "File:Nosy Sakatia Island at sunset, photo from Nosy Be Island (6).jpg"
+  ],
+  "/lieu/ramena": [
+   "File:Plage Ramena-Antsiranana-Madagascar.jpg",
+   "File:Ramena, ville près de l'ancienne ville militaire à Orangea, Diego-Suarez, Nord de Madagascar.jpg",
+   "File:Plage de Ramena, Diego-Suarez, Nord de Madagascar.jpg"
+  ],
+  "/lieu/ifaty": [
+   "File:Mangily 01.JPG",
+   "File:Mangily 07.JPG"
+  ],
+  "/lieu/anakao": [
+   "File:Anakao Beach - 8604186506.jpg",
+   "File:Anakao Beach - 8604187456.jpg"
+  ],
+  "/lieu/nosy-iranja": [
+   "File:Nosy Iranja, Madagascar, 2025-09-17, DD 12.jpg",
+   "File:Nosy Iranja, Madagascar, 2025-09-17, DD 28.jpg"
+  ],
+  "/lieu/evatra": [
+   "File:Oceanswel Evatra II.jpg"
+  ],
+  "/site/lac-itasy": [
+   "File:Le Lac d' Ampefy, Madagascar.jpg"
+  ],
+  "/site/baie-d-antongil": [
+   "File:Vue sur les côtes de Maroantsetra depuis la mer - Madagascar.jpg"
+  ],
+  "/site/tsiribihina": [
+   "File:Tsiribihina 01.jpg",
+   "File:Tsiribihina 03.jpg"
+  ]
+ },
+ "devinettes": [
+  {
+   "cle": "nosy-iranja-haut",
+   "photo": "File:Nosy Iranja, Madagascar, 2025-09-17, DD 29.jpg",
+   "lien": "/lieu/nosy-iranja",
+   "nom": "Nosy Iranja",
+   "region": "Diana"
+  },
+  {
+   "cle": "lac-tritriva",
+   "photo": "File:Lac Tritriva 3.jpg",
+   "lien": "/site/lac-tritriva",
+   "nom": "Lac Tritriva",
+   "region": "Vakinankaratra"
+  },
+  {
+   "cle": "tsiribihina",
+   "photo": "File:Tsiribihina 04.jpg",
+   "lien": "/site/tsiribihina",
+   "nom": "Tsiribihina",
+   "region": "Menabe"
+  },
+  {
+   "cle": "evatra",
+   "photo": "File:Oceanswel Evatra I.jpg",
+   "lien": "/lieu/evatra",
+   "nom": "Evatra",
+   "region": "Anosy"
+  },
+  {
+   "cle": "ramena",
+   "photo": "File:Ramena beach 01.jpg",
+   "lien": "/lieu/ramena",
+   "nom": "Ramena",
+   "region": "Diana"
+  },
+  {
+   "cle": "fort-dauphin",
+   "photo": "File:Fort Dauphin rocks 02.jpg",
+   "lien": "/lieu/tolagnaro",
+   "nom": "Tolagnaro",
+   "region": "Anosy"
+  },
+  {
+   "cle": "anakao",
+   "photo": "File:Anakao departure point for Nosy Ve.jpg",
+   "lien": "/lieu/anakao",
+   "nom": "Anakao",
+   "region": "Atsimo-Andrefana"
+  },
+  {
+   "cle": "montagne-des-francais",
+   "photo": "File:Vue panoramique de Diego-Suarez du haut des Montagnes des Français (42110).jpg",
+   "lien": "/site/montagne-des-francais",
+   "nom": "Montagne des Français",
+   "region": "Diana"
+  },
+  {
+   "cle": "nosy-komba",
+   "photo": "File:Nosy Komba, Madagascar, 2025-09-12, DD 60.jpg",
+   "lien": "/lieu/nosy-komba",
+   "nom": "Nosy Komba",
+   "region": "Diana"
+  }
+ ],
+ "vu": {
+  "File:Lémur negro (Eulemur macaco), Nosy Komba, Madagascar, 2025-09-12, DD 17.jpg": "lémur noir sur une branche",
+  "File:Nosy Komba, Madagascar, 2025-09-12, DD 05.jpg": "pirogue rouge sur le sable, îlot au fond",
+  "File:Nosy Komba, Madagascar, 2025-09-12, DD 49.jpg": "plage, pirogues, îlot aux palmiers",
+  "File:Nosy Komba, Madagascar, 2025-09-12, DD 58.jpg": "deux pirogues à balancier sur le sable",
+  "File:Nosy Komba, Madagascar, 2025-09-12, DD 61.jpg": "plage blanche bordée d'arbres",
+  "File:Ifaty beach Madagascar.jpg": "palmiers et paillotes sur la plage",
+  "File:Canoes by Ifaty beach.jpg": "voilier sur la plage, arbres au fond",
+  "File:Canoes Ifaty beach view.JPG": "pirogue à voile sur l'eau calme",
+  "File:Sunset Ifaty.jpg": "coucher de soleil derrière des palmes",
+  "File:Mangily 08.JPG": "longue plage, pirogues, baigneurs lointains",
+  "File:Nosy Iranja, Madagascar, 2025-09-17, DD 16.jpg": "banc de sable blanc vers l'îlot",
+  "File:Nosy Iranja, Madagascar, 2025-09-17, DD 18.jpg": "plage turquoise, îlot boisé",
+  "File:Nosy Iranja, Madagascar, 2025-09-17, DD 21.jpg": "palmier penché, pirogues, mer turquoise",
+  "File:Nosy Iranja, Madagascar, 2025-09-17, DD 25.jpg": "l'îlot et le banc de sable vus d'en haut",
+  "File:Nosy Iranja, Madagascar, 2025-09-17, DD 20.jpg": "plage, boutres, palmiers",
+  "File:Vuurtoren Evatra I.jpg": "baie, arbres, herbe, mer bleue",
+  "File:Vuurtoren Evatra III.jpg": "crêtes rocheuses au-dessus de la mer",
+  "File:Oceanswel Evatra III.jpg": "vagues sur les rochers plats",
+  "File:Evatra walk I.jpg": "rochers, houle, ciel de nuages",
+  "File:Evatra walk II.jpg": "plateau de roche au bord de l'océan",
+  "File:Vue panoramique de Diego-Suarez du haut des Montagnes des Français (18183).jpg": "massif rocheux, forêt verte, grands nuages",
+  "File:Vue panoramique de Diego-Suarez du haut des Montagnes des Français.jpg": "piste vers la montagne",
+  "File:Vue panoramique de Diego-Suarez du haut des Montagnes des Français (85022).jpg": "vue sur la baie, nuages blancs",
+  "File:Adansonia sp. dans la Montagne des Français..jpg": "baobab au bord du sentier",
+  "File:Ruins of the barracks of the commander of Fort Anosiravo, at the summit of Ambohitrantsingy (formerly known as Montagne des Français), in Antsiranana, Madagascar.jpg": "ruine en arche dans la végétation",
+  "File:Baie de pigeon-Ramena-Madagascar.jpg": "sable ridé à marée basse, reflets du ciel",
+  "File:La plage de Ramena à 20km d'Antsiranana 02.jpg": "grand ciel, plage, barque au loin",
+  "File:Baie de Sakalava 09.jpg": "plage au soleil rasant",
+  "File:Ponton sur la Plage de Ramena, Diego-Suarez, Nord de Madagascar (80397).jpg": "sous le ponton de bois, eau claire",
+  "File:La plage Ramena Antsiranana Madagascar.jpg": "plage, arbre, ciel de nuages",
+  "File:Nosy Komba, Madagascar, 2025-09-12, DD 51.jpg": "îlot aux palmiers, roche noire au premier plan",
+  "File:Nosy Komba, Madagascar, 2025-09-12, DD 57.jpg": "plage, pirogue, bateaux au mouillage",
+  "File:Nosy Komba, Madagascar, 2025-09-12, DD 03.jpg": "îlot et barque à moteur",
+  "File:Nosy Sakatia, Madagascar, 2025-09-18, DD 02.jpg": "l'île boisée vue de la mer",
+  "File:Nosy Sakatia, Madagascar, 2025-09-18, DD 01.jpg": "pointe boisée de l'île",
+  "File:Nosy Sakatia Island at sunset, photo from Nosy Be Island (6).jpg": "l'île au coucher de soleil",
+  "File:Plage Ramena-Antsiranana-Madagascar.jpg": "plage et mer turquoise",
+  "File:Ramena, ville près de l'ancienne ville militaire à Orangea, Diego-Suarez, Nord de Madagascar.jpg": "arbre sur rocher, mer turquoise",
+  "File:Plage de Ramena, Diego-Suarez, Nord de Madagascar.jpg": "plage blanche, eau claire",
+  "File:Mangily 01.JPG": "plage de Mangily, pirogues sur le sable",
+  "File:Mangily 07.JPG": "courbe de la plage au soir",
+  "File:Anakao Beach - 8604186506.jpg": "paillote entre deux aloès, mer",
+  "File:Anakao Beach - 8604187456.jpg": "branche d'aloès devant le lagon",
+  "File:Nosy Iranja, Madagascar, 2025-09-17, DD 12.jpg": "banc de sable, vagues",
+  "File:Nosy Iranja, Madagascar, 2025-09-17, DD 28.jpg": "îlot et mer turquoise, vue en hauteur",
+  "File:Oceanswel Evatra II.jpg": "plateau de roche, vagues",
+  "File:Le Lac d' Ampefy, Madagascar.jpg": "lac, collines, maisons sur la rive",
+  "File:Vue sur les côtes de Maroantsetra depuis la mer - Madagascar.jpg": "côte boisée vue de la mer",
+  "File:Tsiribihina 01.jpg": "falaises vertes au-dessus du fleuve",
+  "File:Tsiribihina 03.jpg": "falaise et forêt, eau brune",
+  "File:Nosy Iranja, Madagascar, 2025-09-17, DD 29.jpg": "l'îlot vu de la hauteur, boutres",
+  "File:Lac Tritriva 3.jpg": "lac sombre entre des parois de roche",
+  "File:Tsiribihina 04.jpg": "falaise claire, fleuve brun",
+  "File:Oceanswel Evatra I.jpg": "écume dans les rochers",
+  "File:Ramena beach 01.jpg": "eau verte, falaise basse",
+  "File:Fort Dauphin rocks 02.jpg": "côte rocheuse, reflets du soir",
+  "File:Anakao departure point for Nosy Ve.jpg": "ponton au-dessus du lagon",
+  "File:Vue panoramique de Diego-Suarez du haut des Montagnes des Français (42110).jpg": "panorama sur la baie de Diego",
+  "File:Nosy Komba, Madagascar, 2025-09-12, DD 60.jpg": "longue plage déserte"
+ }
+}

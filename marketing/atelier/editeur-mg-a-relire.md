@@ -2,10 +2,11 @@
 
 Le fournisseur `editeur_du_jour.py` fabrique trois publications par jour à partir du 04/11 :
 **00:00** (événement, plat ou site), **18:00** (album d'une ville ou d'un lieu), **20:00** (reel).
-Les textes sont en français. Le malgache n'apparaît qu'à deux endroits : **la ligne de titre**
-(sur l'image et en tête du texte) et **la question de fin**. Il vient UNIQUEMENT des phrases
-ci-dessous, écrites une seule fois. Seuls des noms propres (lieu, plat, région) y sont insérés,
-à la place de `{nom}`.
+Les textes sont en français. Depuis le 08/11/2026, le malgache n'apparaît qu'à deux endroits : **sur l'image**
+et, une fois sur deux environ, **en tête du texte comme un vrai début de phrase** (plus de question en fin de
+texte). Il vient UNIQUEMENT des phrases ci-dessous, écrites une seule fois. Seuls des noms propres (lieu, plat,
+région) y sont insérés, à la place de `{nom}`. Les quatre phrases nouvelles de la devinette et du sondage sont dans
+`marketing/editeur/RELECTURE-MG-2026-11.md` : ces deux formats ne sortent pas tant qu'elles ne sont pas validées.
 
 **Pour corriger** : écrire la correction dans la dernière colonne. Je la reporte dans
 `GABARITS_MG` (en tête de `editeur_du_jour.py`) ou dans `serie3.json` ; tout ce qui sort ensuite la prend.

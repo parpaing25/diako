@@ -12,14 +12,17 @@ clé anon publique relue dans le client du site, colonnes énumérées) et de Wi
     python marketing/atelier/editeur_du_jour.py controler --texte-fichier <texte.txt> --quand 2026-11-04T18:00
     python marketing/atelier/editeur_du_jour.py planche --sortie <dossier>     # photos candidates, à l'œil
 
-Créneaux (mesure de la page sur 180 jours : vidéo moyenne 192, carrousel médiane 19 ;
-meilleures heures 18 h, 00 h, 20 h ; 12 h est faible) :
-  00:00  photo | album   événement du mois (events), plat (dishes), site (attractions), en rotation
-  18:00  album           une ville (série 3, jamais publiée, chiffres relus EN DIRECT) ou un lieu
-                         (places), en alternance ; repli : un site en album
-  20:00  reel            un lieu de la série 1 (photos choisies à l'œil) ou une région, en rotation ;
-                         repli : des plats, puis une région qui puise plus loin dans la réserve des
-                         posts (9:16, musique seule, monté par reels/reel.py)
+Grille du 09/11 au 08/12/2026 (marketing/editeur/GRILLE-2026-11.md §3), sur 14 créneaux de 00:00 et 18:00 :
+  Tanàna (série 3) 3 · lieu ou site 4 · plat 2 · devinette de lieu 2 · sondage 2 · événement 1 (PLAN_NON_REEL).
+  20:00  reel : un lieu de la série 1 (photos choisies à l'œil) ou une région, en rotation ; puis la réserve
+                de photos nouvelles (reserve-2026-11.json) ; repli : des plats, puis une région qui puise plus
+                loin dans la réserve des posts (9:16, musique seule, monté par reels/reel.py)
+Devinette et sondage n'existent que si Andry a validé leurs phrases (marketing/editeur/mg-valides.json, relu à
+chaque fabrication) ; sinon leur créneau passe au format suivant. Ce sont des « photo » : validés et appelés en
+« album », ils répondent code 2 pour que l'éditeur redemande une « photo ».
+Textes (GRILLE §4) : aucun utm_, aucun tiret cadratin, aucun mot d'atelier, 0 à 3 mots-clés, trois publications sur
+sept (les textes courts) sans lien, longueur et ouverture variées selon le créneau (déterministe : relancé, le fournisseur
+ne change pas d'avis), malgache en tête comme un vrai début de phrase, jamais au bout d'un texte français.
 Une nature dont le vivier est vide passe la main à la suivante ; si toutes sont vides : code 2.
 Une région déjà montrée la veille, le jour même ou le lendemain passe après les autres (`region`
 est écrite dans chaque fiche pour cela).
@@ -83,8 +86,7 @@ SITE = "https://diako.fonenako.mg"
 URL = "https://eifrwecaszzqrdwjjjbu.supabase.co/rest/v1"
 CACHE = ICI / "editeur-cache"                         # métadonnées Commons et photos HD (hors git)
 MINI_POST, MINI_REEL = 1600, 1600                     # plus grand côté de l'original, en px
-ICONES = {"📍", "🧭", "📖", "📅", "🎭", "🍲", "🎶", "📜", "🙏"}   # celles qu'attend verifier.py
-TEL = re.compile(r"(?<!\d)(?:\+?261[\s.]?|0)3[2-9](?:[\s.]?\d){7}(?!\d)")
+TEL =re.compile(r"(?<!\d)(?:\+?261[\s.]?|0)3[2-9](?:[\s.]?\d){7}(?!\d)")
 MAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 HORS_ALPHABET = re.compile(r"[cquwxç]", re.I)
 
@@ -106,6 +108,19 @@ GABARITS_MG = {
     "mg-q-reel-region": ("Efa nitsidika ny faritra {nom} ve ianao ?", "Avez-vous déjà visité la région {nom} ?"),
     "mg-q-reel-plats": ("Iza amin'ireo no tianao indrindra ?", "Lequel préférez-vous ?"),
 }
+
+# Phrases NOUVELLES de RELECTURE-MG-2026-11.md : elles ne partent qu'avec l'accord d'Andry. Un format qui en dépend
+# (devinette, sondage) n'existe que si leur id figure dans mg-valides.json, relu à chaque fabrication.
+MG_NOUVELLES = {
+    "d-q-aiza": ("Aiza ity toerana ity ?", "Où est cet endroit ?"),
+    "d-q-anarana": ("Fantatrao ve ny anaran'ity toerana ity ?", "Connaissez-vous le nom de cet endroit ?"),
+    "d-q-tiana": ("Inona no tianao hatao any {nom} ?", "Que voudriez-vous faire à {nom} ?"),
+    "d-lazao": ("Lazao anay ny toerana tianao indrindra.", "Dites-nous l'endroit que vous aimez le plus."),
+}
+FICHIER_MG_VALIDES = Path(os.environ.get(
+    "EDITEUR_MG_VALIDES",
+    r"C:/Users/ANDRIANIRINA/Desktop/Fonenako preprod/29031/Fonenako FinAL GITHUB/marketing/editeur/mg-valides.json"))
+QUESTIONS_MG = ("Aiza", "Inona", "Iza", "Firy", "Ohatrinona", "Oviana", "Nahoana")
 
 # Photos regardées et écartées : `planche` du 28/10/2026, 201 photos candidates vues une à une.
 # Clé = cle_photo(source), valeur = raison. Une photo écartée ne sort ni en post ni en reel.
@@ -476,6 +491,8 @@ def infos_photos(titres: list[str]) -> dict[str, dict]:
 
 def auteur_lisible(a: str) -> str:
     a = f1.auteur_lisible(a or "")
+    a = re.sub(r"\s*\((?:talk|discuter|contribs?)\b[^)]*\)", "", a)     # « Simisa (talk · contribs) » : du balisage wiki
+    a = re.sub(r"\s*\[\d+\]", "", a).strip()                             # « Marco Schmidt [1] » : une note de page
     return "auteur inconnu" if re.search(r"(?i)unknown author", a) else a
 
 
@@ -675,7 +692,7 @@ def filtrer(texte: str, sans_chiffres: bool, maxi: int = 3, longueur: int = 420)
     (si demandé) chiffre ; une phrase qui renvoie à une phrase écartée est écartée avec elle."""
     garde, prec_ok = [], True
     for s in phrases(texte):
-        mauvais = bool(META.search(s)) or not re.search(r"[.!?…»)]$", s) or len(s) < 12
+        mauvais = bool(META.search(s)) or bool(MOTS_ATELIER.search(s)) or not re.search(r"[.!?…»)]$", s) or len(s) < 12
         if sans_chiffres and re.search(r"\d", s):
             mauvais = True
         if not mauvais and not prec_ok and ANAPHORE.match(s):
@@ -689,7 +706,7 @@ def filtrer(texte: str, sans_chiffres: bool, maxi: int = 3, longueur: int = 420)
             break
         out.append(s)
         total += len(s) + 1
-    return " ".join(out)
+    return sans_cadratin(" ".join(out))
 
 
 def sans_accents(t: str) -> bool:
@@ -730,32 +747,17 @@ def diese(t: str) -> str:
     return "#" + "".join(m[:1].upper() + m[1:] for m in mots) if mots else ""
 
 
-def hashtags(*mots: str) -> list[str]:
-    out = ["#Diako"]
-    for m in [*mots, "Madagascar", "VoyageMadagascar", "VisitMadagascar", "DecouvrirMadagascar"]:
-        h = diese(m)
-        if h and 3 <= len(h) <= 30 and h.lower() not in {x.lower() for x in out}:
-            out.append(h)
-        if len(out) == 5:
-            break
-    return out
-
-
-def utm_de(cle: str) -> str:
+def cle_en_nom(cle: str) -> str:
     return cle.replace(":", "_")
-
-
-def cle_de_utm(u: str) -> str:
-    return u.replace("_", ":")
 
 
 def slug_sur(s: str) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", (s or "").lower()).strip("-")
 
 
-def lien_complet(lien: str, utm: str, reel: bool = False) -> str:
-    return (f"{SITE}{lien}?utm_source=facebook&utm_medium={'reel' if reel else 'post'}"
-            f"&utm_campaign=editeur&utm_content={utm}")
+def adresse(chemin: str) -> str:
+    """L'adresse propre, sans suivi par publication (décision d'Andry du 08/11/2026)."""
+    return f"{SITE}{chemin}"
 
 
 def gabarit(gid: str, **donnees) -> str:
@@ -767,36 +769,231 @@ def gabarit(gid: str, **donnees) -> str:
     return t
 
 
-def composer(icone: str, titre: str, mg: str, emoji: str, paragraphes: list[str], question: str, cta: str,
-             lien: str, photos: list[dict], tags: list[str], musique: str | None = None,
-             note: str | None = None) -> str:
+# ───────────────────────── l'allure d'un texte (GRILLE-2026-11.md §4) ─────────────────────────
+# Varier sans tirer au hasard : le même créneau donne toujours le même texte, un fournisseur relancé ne change pas d'avis.
+
+ALLURE: dict = {}       # posé par _fabriquer : jour, heure, signes (premiers signes des voisines), l1_vues
+CRENEAU_RANG = {"00:00": 0, "18:00": 1, "20:00": 2}
+LONGUEURS = ("court", "moyen", "long", "court", "moyen", "court", "long")   # un texte court (3 sur 7) : ni adresse ni mot-clé
+FINS_LIEN = ("Sur Diako : {u}", "{u}", "À lire ici : {u}", "Tout est là : {u}", "La suite sur Diako : {u}",
+             "C'est par ici : {u}")
+QUESTIONS_FR = ("Vous y êtes déjà allé ?", "Qui connaît ?", "Vous iriez ?", "Vous y retourneriez ?",
+                "Qui y a déjà mis les pieds ?", "C'est sur votre liste ?")
+QUESTIONS_PLAT = ("Vous le préparez comment chez vous ?", "Qui en fait le meilleur ?",
+                  "Plutôt à la maison ou au restaurant ?", "C'est pour quelle occasion chez vous ?")
+EMOJIS_OUVERTURE = ("🌍", "📌", "🧭", "👀", "🗺️", "🌿", "🚶", "🛣️")
+NB_TAGS = (0, 1, 0, 3, 2, 0, 1, 2)                     # la moitié des publications sans aucun mot-clé
+TAGS_FOND = ("#Diako", "#Madagascar", "#VoyageMadagascar", "#Madagasikara")
+# Les mots qui trahissent la machine ou l'atelier (GRILLE §4).
+MOTS_ATELIER = re.compile(
+    r"(?i)par ailleurs|en outre|\bde plus\b|dans le cadre de|afin de|il convient de|il est à noter|"
+    r"n['’]hésitez pas à|nous restons à votre disposition|le cas échéant|finaliser|parallèlement|d['’]ores et déjà|"
+    r"découvrez|niché|havre de paix|incontournable|véritable|au c(?:œ|oe)ur de|relevé le|relus? dans|"
+    r"fiches? publiées?|lu en direct|diako (?:y )?référence|référentiel|au catalogue|fiche rapide|chiffres lus sur")
+
+
+def defauts_anti_ia(texte: str) -> list[str]:
+    out = []
+    if "—" in texte:
+        out.append("tiret cadratin dans le texte")
+    if "utm_" in texte:
+        out.append("suivi utm visible dans le texte")
+    m = MOTS_ATELIER.search(texte)
+    if m:
+        out.append(f"mot interdit (§4) : « {m.group(0)} »")
+    return out
+
+
+def graine(*morceaux) -> int:
+    return int(hashlib.sha256("|".join(str(x) for x in morceaux).encode("utf-8")).hexdigest(), 16)
+
+
+def rang_creneau() -> int:
+    j = ALLURE.get("jour")
+    return j.toordinal() * 3 + CRENEAU_RANG.get(ALLURE.get("heure"), 0) if j else 0
+
+
+def longueur() -> str:
+    return LONGUEURS[rang_creneau() % len(LONGUEURS)]
+
+
+def alea(*morceaux) -> int:
+    return graine(*morceaux, ALLURE.get("jour"), ALLURE.get("heure"))
+
+
+def sans_cadratin(t: str) -> str:
+    return re.sub(r"\s*[—–]\s*", ", ", t)
+
+
+def phrase(t: str) -> str:
+    """Termine une phrase sans doubler une ponctuation déjà présente."""
+    t = t.strip()
+    return t if not t or t[-1] in ".?!:…»" else t + "."
+
+
+def premier_signe(t: str) -> str:
+    return t.lstrip()[:1].lower()
+
+
+def liste_fr(noms: list[str]) -> str:
+    noms = [n for n in noms if n]
+    if len(noms) < 2:
+        return "".join(noms)
+    return ", ".join(noms[:-1]) + " et " + noms[-1]
+
+
+def retenir(variantes: list[str], format_: str) -> str:
+    """Parmi les variantes (ordre de préférence), la première dont la première ligne n'a jamais servi et dont le
+    premier signe diffère de la publication d'avant et d'après (et ne fait pas trois jours de suite dans le format).
+    S'il n'y en a pas, un emoji qu'aucune voisine ne porte, posé devant, change le premier signe : ça suffit."""
+    vues = ALLURE.get("l1_vues", set())
+    signes = ALLURE.get("signes", {})
+    exclus = set(signes.get("voisins", ())) | set(signes.get(format_, ()))
+
+    def premiere(t: str) -> str:
+        return t.splitlines()[0].strip()
+
+    for t in variantes:
+        if premiere(t) not in vues and premier_signe(t) not in exclus:
+            return t
+    inedites = [t for t in variantes if premiere(t) not in vues] or variantes
+    t = inedites[0]
+    k = graine("emoji", premiere(t), ALLURE.get("jour"), ALLURE.get("heure"))
+    tous = EMOJIS_OUVERTURE[k % len(EMOJIS_OUVERTURE):] + EMOJIS_OUVERTURE[:k % len(EMOJIS_OUVERTURE)]
+    emoji = next((e for e in tous if premier_signe(e) not in exclus), tous[0])
+    return f"{emoji} {t}"
+
+
+def hashtags(sujet: str, *mots: str) -> str:
+    """0 à 3 mots-clés, jamais la même liste en boucle (GRILLE §4-9)."""
+    k = alea("tags", sujet)
+    n = NB_TAGS[k % len(NB_TAGS)]
+    if not n:
+        return ""
+    out: list[str] = []
+    fond = TAGS_FOND[k % len(TAGS_FOND):] + TAGS_FOND[:k % len(TAGS_FOND)]
+    for h in [diese(m) for m in mots if m] + list(fond):
+        if h and 3 <= len(h) <= 30 and h.lower() not in {x.lower() for x in out}:
+            out.append(h)
+    return " ".join(out[:n])
+
+
+def fin_lien(chemin: str | None, sujet: str, appel: str = "") -> str:
+    """La dernière ligne qui porte l'adresse : pas à chaque fois (les textes courts n'en ont pas), jamais la même."""
+    if not chemin or longueur() == "court":
+        return ""
+    formes = FINS_LIEN + ((appel + " : {u}",) if appel else ())
+    return formes[alea("fin", sujet) % len(formes)].format(u=adresse(chemin))
+
+
+def credit_photos(photos: list[dict], sujet: str) -> str:
+    """Les crédits restent à la fin : la licence les exige. Seule la phrase autour change."""
     auteurs = []
     for ph in photos:
         if ph["auteur"] not in auteurs:
             auteurs.append(ph["auteur"])
-    blocs = [f"{icone} {titre} — {mg} {emoji}🇲🇬", *[p for p in paragraphes if p], "🙋 " + question,
-             f"👉 {cta} : {lien}"]
-    if auteurs:
-        blocs.append("📷 Photos : " + " · ".join(auteurs)
-                     + " — Wikimedia Commons, licences libres (détail sur chaque image)")
-    if note:
-        blocs.append(note)
-    if musique:
-        blocs.append("🎵 Musique : " + musique)
-    blocs.append(" ".join(tags))
-    return accorder("\n\n".join(blocs).strip())
+    if not auteurs:
+        return ""
+    noms = ", ".join(auteurs)
+    p = len(photos) > 1
+    mot, lic, img = ("Photos", "licences libres", "chaque image") if p else ("Photo", "licence libre", "l'image")
+    if longueur() == "court":       # l'auteur et la licence exacts sont sur chaque image : ici, l'essentiel
+        formes = (f"📷 {noms}, Wikimedia Commons ({lic}).", f"{mot} : {noms}, Wikimedia Commons ({lic}).")
+        return formes[alea("credit", sujet) % len(formes)]
+    formes = (f"📷 {noms}, Wikimedia Commons, {lic} (détail sur {img}).",
+              f"{mot} : {noms}, sur Wikimedia Commons, {lic}, détail sur {img}.",
+              f"{mot} de {noms}, via Wikimedia Commons ({lic}, détail sur {img}).",
+              f"Crédit : {noms}, Wikimedia Commons, {lic} (détail sur {img}).",
+              f"📷 {mot} : {noms} (Wikimedia Commons, {lic}, détail sur {img}).")
+    return formes[alea("credit", sujet) % len(formes)]
+
+
+def assembler(*blocs: str) -> str:
+    return "\n\n".join(b.strip() for b in blocs if b and b.strip())
+
+
+def composer(format_: str, sujet: str, corps: dict[str, list[str]], chemin: str | None, photos: list[dict],
+             tags: tuple = (), note: str | None = None, note_si: str = "", musique: str | None = None,
+             appel: str = "", question: str = "") -> str:
+    """Le texte final : un corps de la longueur du créneau, puis l'adresse (pas toujours), les crédits, les mots-clés.
+    `corps` : pour chaque longueur, les variantes déjà écrites ; `note_si` : la note ne suit que si ce texte est cité."""
+    k = alea("ordre", sujet)
+
+    def tourne(x: list[str]) -> list[str]:
+        x = [c for c in x if c and c.strip()]
+        return x[k % len(x):] + x[:k % len(x)] if x else x
+
+    lg = longueur()
+    ordre = tourne(corps.get(lg, []))
+    for autre in ("moyen", "court", "long"):
+        if autre != lg:
+            ordre += tourne(corps.get(autre, []))
+    if not ordre:
+        raise Refus(f"{sujet} : aucun corps de texte")
+    choisi = retenir(ordre, format_)
+    # une question pour finir, de temps en temps, jamais après une ouverture qui en pose déjà une
+    if question and alea("question", sujet) % 5 < 2 and not choisi.splitlines()[0].strip().endswith("?"):
+        choisi = f"{choisi}\n\n{question}"
+    avec_note = note and (not note_si or note_si[:40] in choisi)
+    return accorder(assembler(choisi, fin_lien(chemin, sujet, appel), credit_photos(photos, sujet),
+                              note if avec_note else "", f"🎵 Musique : {musique}" if musique else "",
+                              "" if lg == "court" else hashtags(sujet, *tags)))
+
+
+def offre(h: int, r: int, sujet: str) -> str:
+    """Hôtels et restaurants du lieu, comptés dans la base à la fabrication, dits comme on les dirait."""
+    if not (h or r):
+        return ""
+    m = " et ".join(x for x in (f"{nombre(h)} hôtels" if h else "", f"{nombre(r)} restaurants" if r else "") if x)
+    formes = (f"On y trouve {m} sur Diako.", f"Sur Diako, {m} à cet endroit.")
+    if h and r:
+        formes += (f"Pour dormir et manger sur place : {m} sur Diako.", f"Côté adresses, {m} sur Diako.")
+    return formes[alea("offre", sujet) % len(formes)]
+
+
+def defauts_gabarit(mg: str) -> list[str]:
+    """Alphabet malgache et particule « ve » : une question fermée la porte, une question à mot interrogatif non."""
+    out = []
+    sans = re.sub(r"\{[^}]*\}", "", mg)
+    hors = [w for w in re.findall(r"[\w'’-]+", sans.lower()) if HORS_ALPHABET.search(w)]
+    if hors:
+        out.append(f"mots hors alphabet malgache {hors}")
+    for q in re.findall(r"[^.!?:]*\?", sans):
+        bas = f" {q.lower().strip()} "
+        if " ve " not in bas and " sa " not in bas and not q.strip().startswith(QUESTIONS_MG):
+            out.append(f"question fermée sans « ve » : {q.strip()}")
+    return out
 
 
 def verifier_gabarits() -> None:
     """Chaque gabarit malgache passe l'alphabet et la particule « ve » (question fermée)."""
     for gid, (mg, _) in GABARITS_MG.items():
-        sans = re.sub(r"\{[^}]*\}", "", mg)
-        mots = [w for w in re.findall(r"[\w'’-]+", sans.lower())]
-        hors = [w for w in mots if HORS_ALPHABET.search(w)]
-        if hors:
-            raise Refus(f"gabarit {gid} : mots hors alphabet malgache {hors}")
-        if mg.startswith("Efa ") and " ve " not in mg:
-            raise Refus(f"gabarit {gid} : question fermée sans « ve »")
+        defauts = defauts_gabarit(mg)
+        if defauts:
+            raise Refus(f"gabarit {gid} : " + " ; ".join(defauts))
+
+
+def charger_mg_valides() -> tuple[set[str], dict[str, str]]:
+    """Lit mg-valides.json. Illisible = aucune phrase validée : le format attend, le créneau passe au suivant."""
+    j = _lire_json(FICHIER_MG_VALIDES, None)
+    if not isinstance(j, dict):
+        return set(), {}
+    return set(j.get("valides") or []), dict(j.get("corrigees") or {})
+
+
+def phrases_validees() -> None:
+    """Pose dans GABARITS_MG les phrases nouvelles validées (la version corrigée d'Andry si elle existe)."""
+    valides, corrigees = charger_mg_valides()
+    for gid, (ph, fr) in MG_NOUVELLES.items():
+        GABARITS_MG.pop(gid, None)
+        texte = corrigees.get(gid, ph) if gid in corrigees or gid in valides else None
+        if texte and not defauts_gabarit(texte):
+            GABARITS_MG[gid] = (texte, fr)
+
+
+def format_pret(fam: str) -> bool:
+    besoin = {"devinette": ("d-q-aiza", "d-q-anarana"), "sondage": ("d-lazao", "d-q-tiana")}[fam]
+    return any(g in GABARITS_MG for g in besoin)
 
 
 # ───────────────────────── la publication ─────────────────────────
@@ -904,17 +1101,16 @@ def construire_evenement(cle: str, e: dict, nature: str, jour: date, interdites:
     emoji = EMOJI_EVT.get(e.get("kind"), "📅")
     mg = gabarit("mg-titre-evenement")
     p = p_affiche(titre, lieu or "Madagascar", mg, "Ce mois-ci", "📅", emoji, "/evenements")
-    paras = [resume or f"Au calendrier Diako en {MOIS_FR[jour.month]} : {titre}."]
-    if periode:
-        paras.append(f"🗓️ Quand : {periode}")
-    if lieu:
-        paras.append(f"📍 Où : {lieu}")
-    paras.append("Fêtes, saisons, récoltes : le calendrier de Diako les range mois par mois, pour choisir "
-                 "le bon moment de partir.")
-    utm = utm_de(cle)
-    texte = composer("📅", titre, mg, emoji, paras, gabarit("mg-q-evenement"), "Le calendrier du mois sur Diako",
-                     lien_complet("/evenements", utm), [photo] if photo else [],
-                     hashtags(titre, re.split(r",| et ", lieu)[0] if lieu else ""))
+    ouvertures = [f"{mg} : {titre}.", f"{gabarit('mg-q-evenement')} {titre}.", f"{titre}.",
+                  f"En {MOIS_FR[jour.month]}, {titre}."]
+    quand = f"Quand : {phrase(periode)}" if periode else ""
+    ou_ = f"Où : {phrase(sans_cadratin(lieu))}" if lieu else ""
+    resume_ou = resume or f"Au calendrier de Diako en {MOIS_FR[jour.month]}."
+    corps = {"court": [assembler(f"{o} {quand}") for o in ouvertures],
+             "moyen": [assembler(o, resume_ou, quand) for o in ouvertures],
+             "long": [assembler(o, resume_ou, " ".join(x for x in (quand, ou_) if x)) for o in ouvertures]}
+    texte = composer("evenement", cle, corps, "/evenements", [photo] if photo else [],
+                     (titre, re.split(r",| et ", lieu)[0] if lieu else ""), appel="Le calendrier du mois sur Diako")
     images = [("affiche_photo", p, photo) if photo else ("affiche_typo", p)]
     if nature == "album":
         if periode:
@@ -965,31 +1161,32 @@ def construire_plat(cle: str, d: dict, nature: str, jour: date, interdites: set)
         question, gid_q = gabarit("mg-q-plat", nom=nom_mg), "mg-q-plat"
     else:
         question, gid_q = gabarit("mg-q-plat-generique"), "mg-q-plat-generique"
-    tete = nom + (f" — « {nom_mg} » en malgache" if nom_mg and nom_mg.lower() != nom.lower() else "")
+    tete = nom + (f" (« {nom_mg} » en malgache)" if nom_mg and nom_mg.lower() != nom.lower() else "")
     if desc[:2].istitle() and desc[1:2].islower():       # « Le riz nature… » après deux-points -> « le riz… »
         desc = desc[:1].lower() + desc[1:]
-    paras = [f"{tete} : {desc}" if desc else tete + "."]
     fam = FAMILLE_PLAT.get(d.get("family") or "")
+    if d.get("family") == "riz" and "riz" not in desc.lower():    # les mi sao sont rangés sous « riz » dans la base
+        fam = None
     infos = [x for x in (fam, "Sans viande ni poisson." if d.get("is_vegetarian") else None) if x]
-    if infos:
-        paras.append(" ".join(infos))
     n_resto = d.get("nb_restaurants") or 0
-    if n_resto == 1:
-        paras.append("Sur Diako, 1 restaurant le propose.")
-    elif n_resto > 1:
-        paras.append(f"Sur Diako, {nombre(n_resto)} restaurants le proposent.")
-    paras.append("Chaque plat malgache a sa fiche sur Diako : ce qu'il contient, et les autres plats de "
-                 "la même famille.")
+    chez = ("Sur Diako, 1 restaurant le propose." if n_resto == 1
+            else f"Sur Diako, {nombre(n_resto)} restaurants le proposent." if n_resto > 1 else "")
+    premiere = (phrases(desc) or [""])[0]
+    presente = f"{tete} : {desc}" if desc else f"{tete}."
+    presente_court = f"{tete} : {premiere}" if premiere and len(premiere) <= 120 else f"{tete}."
+    ouvertures = [f"{mg}.", question, ""]
     lien = f"/plat/{d['slug']}"
-    utm = utm_de(cle)
-    p = p_affiche(nom, "Cuisine malgache" + (f" · {d['family']}" if d.get("family") else ""), mg, "Le goût",
+    p = p_affiche(nom, "Cuisine malgache" + (f" · {d['family']}" if d.get("family") and fam else ""), mg, "Le goût",
                   "🍲", "😋", lien)
-    texte = composer("🍲", nom, mg, "😋", paras, question, "La fiche du plat sur Diako", lien_complet(lien, utm),
-                     [photo], hashtags(nom, "CuisineMalgache"))
+    corps = {"court": [f"{o} {presente_court}".strip() for o in ouvertures],
+             "moyen": [f"{o} {presente}".strip() for o in ouvertures],
+             "long": [assembler(f"{o} {presente}".strip(), " ".join(x for x in (*infos, chez) if x)) for o in ouvertures]}
+    texte = composer("plat", cle, corps, lien, [photo], (nom, "CuisineMalgache", "Sakafo"),
+                     question=QUESTIONS_PLAT[alea("q-plat", cle) % len(QUESTIONS_PLAT)])
     images = [("affiche_photo", p, photo)]
     if nature == "album":
         if desc:
-            images.append(("carte", p, desc))
+            images.append(("carte", p, desc[:1].upper() + desc[1:]))
         if infos:
             images.append(("carte", p, " ".join(infos)))
     return Pub(cle=cle, type="plat", lien=lien, texte=texte, images=images, photos=[photo],
@@ -1000,9 +1197,20 @@ def construire_plat(cle: str, d: dict, nature: str, jour: date, interdites: set)
 
 # ── 00:00 · site ──
 
+@functools.lru_cache(maxsize=1)
+def sujets_de_la_reserve() -> tuple[tuple, tuple]:
+    """Sites et lieux sans couverture dans la base, mais dont la réserve porte une photo."""
+    chemins = list(reserve().get("couvertures") or {})
+    sites = [c[6:] for c in chemins if c.startswith("/site/")]
+    lieux = [c[6:] for c in chemins if c.startswith("/lieu/")]
+    return (tuple(rest("attractions", {"select": COLS_SITE, "is_published": "eq.true", "slug": liste_in(sites)})) if sites else (),
+            tuple(x for x in lieux_par_slug(lieux) if not x.get("merged_into")) if lieux else ())
+
+
 def candidats_site() -> list[tuple[str, dict]]:
     pris = liens_des_series()
-    out = [a for a in sites_couverts()
+    tous = {a["slug"]: a for a in (*sites_couverts(), *sujets_de_la_reserve()[0])}
+    out = [a for a in tous.values()
            if len(a.get("description") or "") >= 150 and f"/site/{a['slug']}" not in pris
            and not NOMS_ANGLAIS.search(a["name"]) and a.get("place_id")
            and a["name"].strip().lower() not in {"madagascar"}]
@@ -1011,11 +1219,8 @@ def candidats_site() -> list[tuple[str, dict]]:
 
 
 def construire_site(cle: str, a: dict, nature: str, jour: date, interdites: set) -> Pub | None:
-    src = a.get("cover_source") or ""
-    t = titre_commons(src)
-    if not t or cle_photo(src) in interdites:
-        return None
-    ph, _ = photo_depuis(src, infos_photos([t]).get(t), MINI_POST)
+    lien = f"/site/{a['slug']}"
+    ph = photo_couverture(lien, a.get("cover_source") or "", interdites)
     if not ph:
         return None
     photo = suffixe_photo(ph, 1)
@@ -1028,22 +1233,24 @@ def construire_site(cle: str, a: dict, nature: str, jour: date, interdites: set)
     nom, genre = a["name"].strip(), TYPE_SITE.get(a.get("kind"), "site")
     emoji = EMOJI_SITE.get(a.get("kind"), "🧭")
     mg = gabarit("mg-titre-site")
-    paras = [desc, f"📍 {genre[:1].upper() + genre[1:]} · {lieu['name_fr']}, région {lieu['region']}."]
-    if a.get("fady"):
-        paras.append("Fady (interdits) signalés sur Diako : " + ", ".join(a["fady"][:4]) + ".")
-    if a.get("guide_required"):
-        paras.append("La visite se fait avec un guide, selon la fiche Diako.")
+    meme_nom = nom_compare(lieu["name_fr"]) in nom_compare(nom)        # « Lac Itasy », à Lac Itasy
+    situation = " ".join(x for x in ("" if genre == "site" else genre[:1].upper() + genre[1:] + ",",
+                                     "" if meme_nom else f"{lieu['name_fr']},", f"région {lieu['region']}.") if x)
+    situation = situation[:1].upper() + situation[1:]
+    pratique =" ".join(x for x in (("Fady (interdits) à respecter : " + ", ".join(a["fady"][:4]) + ".")
+                                    if a.get("fady") else "",
+                                    "La visite se fait avec un guide." if a.get("guide_required") else "") if x)
     h, r, _ = etablissements((lieu["id"],))
-    if h or r:
-        paras.append(f"À {lieu['name_fr']}, Diako référence {nombre(h)} hôtels et {nombre(r)} restaurants "
-                     f"(fiches publiées, relevé le {horodatage()}).")
     note = "📖 Texte : extrait de Wikipédia, licence CC BY-SA." if "wikipedia" in (a.get("source") or "").lower() \
         or "wikipédia" in (a.get("source") or "").lower() else None
-    lien = f"/site/{a['slug']}"
-    utm = utm_de(cle)
     p = p_affiche(nom, f"{genre[:1].upper() + genre[1:]} · {lieu['region']}", mg, "À voir", "🧭", emoji, lien)
-    texte = composer("🧭", nom, mg, emoji, paras, gabarit("mg-q-site", nom=nom), "La fiche du site sur Diako",
-                     lien_complet(lien, utm), [photo], hashtags(nom, lieu["region"]), note=note)
+    ouvertures = [f"{mg} : {nom}.", gabarit("mg-q-site", nom=nom), f"{nom}.", f"{nom}, vous connaissez ?"]
+    corps = {"court": [f"{o} {situation}" for o in ouvertures],
+             "moyen": [assembler(o, desc) for o in ouvertures],
+             "long": [assembler(o, desc, situation, pratique, offre(h, r, cle)) for o in ouvertures]}
+    texte = composer("site", cle, corps, lien, [photo], (nom, lieu["region"]), note=note, note_si=desc,
+                     appel=f"Comment y aller, où dormir à {lieu['name_fr']}" if h or r else "",
+                     question=QUESTIONS_FR[alea("q-site", cle) % len(QUESTIONS_FR)])
     images = [("affiche_photo", p, photo)]
     if nature == "album":
         images.append(("carte", p, desc))
@@ -1068,6 +1275,27 @@ def serie3() -> dict:
 
 def candidats_ville() -> list[tuple[str, dict]]:
     return [(f"diako:ville:{slug_sur(p['cle'])}", p) for p in serie3().get("publications", [])]
+
+
+def corps_serie3(x: str) -> str:
+    """La phrase d'atelier de serie3.json (« Diako référence… », « du référentiel Diako ») redevient une phrase
+    qu'on dirait. Travaille sur le gabarit, avant le remplissage des chiffres (GRILLE §4)."""
+    offre_g = "{hotels} hôtels et {restaurants} restaurants"
+    x = x.replace("Pour finir cette série, la ville où", "La ville où")
+    x = x.replace(f"c'est ce qu'on y trouve — Diako y référence {offre_g}", f"c'est ce qu'on y trouve : {offre_g} sur Diako")
+    x = x.replace("Et que Diako y référence", "Et qu'on y trouve")
+    x = x.replace("Ce que nous savons : Diako y référence", "Ce que nous savons : on y trouve")
+    x = x.replace("Sur place, Diako y référence", "Sur place, on trouve")
+    x = x.replace("Sur place, Diako référence", "Sur place, on trouve")
+    x = x.replace("sur place, Diako référence aujourd'hui", "sur place, on trouve aujourd'hui")
+    x = x.replace("autour du lac Alaotra, Diako référence", "autour du lac Alaotra, on trouve")
+    x = re.sub(r"(?:^|(?<=[.!?…»] ))Diako y référence", "On y trouve", x)
+    x = x.replace("Diako y référence", "on y trouve").replace("Diako référence", "on trouve")
+    x = re.sub(r"((?:on|On) (?:y )?trouve (?:aujourd'hui )?\{hotels\} hôtels et \{restaurants\} restaurants)(?! sur Diako)",
+               r"\1 sur Diako", x)
+    x = x.replace("Dans le référentiel de Diako,", "Sur Diako,").replace("du référentiel Diako", "sur Diako")
+    x = re.sub(r"sur Diako\s*—\s*", "sur Diako : ", x)
+    return sans_cadratin(x)
 
 
 def construire_ville(cle: str, p0: dict, nature: str, jour: date, interdites: set) -> Pub | None:
@@ -1125,9 +1353,14 @@ def construire_ville(cle: str, p0: dict, nature: str, jour: date, interdites: se
             return None
     if not 4 <= len(images) <= 5:
         return None
-    utm = utm_de(cle)
-    texte = accorder(f3.brouillon(p, [photo] if photo else [],
-                                  f"utm_source=facebook&utm_medium=post&utm_campaign=editeur&utm_content={utm}", ctx))
+    recit = [f3.remplir(corps_serie3(x), ctx) for x in p["corps"]]
+    tetes = [re.sub(r"\s*👇\s*$", "", f3.remplir(p["question"], ctx)).strip(), phrase(p["mg"]), ""]
+    corps = {"court": [assembler(t, recit[0]) for t in tetes],     # l'accroche seule : le récit est sur les cartes
+             "moyen": [assembler(t, *recit[:2]) for t in tetes],
+             "long": [assembler(t, *recit) for t in tetes]}
+    texte = composer("ville", cle, corps, p["lien"], [photo] if photo else [],
+                     tuple(x.lstrip("#") for x in p["hashtags"] if x != "#Diako"),
+                     appel=sans_cadratin(f3.remplir(p["cta"], ctx)))
     sources = {f"{h} hôtels, {r} restaurants, {n} fiches": (f"Supabase pages (is_published, place_id = "
                                                             f"{', '.join(slugs)} et leurs quartiers), lu le {horodatage()}"),
                "texte": "serie3.json (série 3 « Tanàna tsirairay », jamais publiée) : " + " ; ".join(p.get("sources", []))}
@@ -1163,24 +1396,23 @@ def liens_des_series() -> frozenset:
 def candidats_lieu() -> list[tuple[str, dict]]:
     pris = liens_des_series()
     villes3 = {s for v in c3.VILLES for s in v[2]}
-    out = [x for x in lieux_couverts()
+    tous = {x["slug"]: x for x in (*lieux_couverts(), *sujets_de_la_reserve()[1])}
+    out = [x for x in tous.values()
            if x.get("region") and x.get("kind") in TYPE_LIEU and x["kind"] not in ("quartier", "region", "hameau")
            and f"/lieu/{x['slug']}" not in pris and x["slug"] not in villes3]
     out.sort(key=lambda x: (-(x.get("nb_pages") or 0), x["slug"]))
     return [(f"diako:lieu:{slug_sur(x['slug'])}", x) for x in out]
 
 
-def construire_lieu(cle: str, x: dict, nature: str, jour: date, interdites: set) -> Pub | None:
+def construire_lieu(cle: str, x: dict, nature: str, jour: date, interdites: set, mini_images: int = 4) -> Pub | None:
     src = x.get("cover_source") or ""
-    t = titre_commons(src)
-    if not t or cle_photo(src) in interdites:
-        return None
-    ph, _ = photo_depuis(src, infos_photos([t]).get(t), MINI_POST)
+    ph = photo_couverture(f"/lieu/{x['slug']}", src, interdites)
     if not ph:
         return None
     photo = suffixe_photo(ph, 1)
     nom, genre = x["name_fr"].strip(), TYPE_LIEU.get(x["kind"], "lieu")
-    sites = [s for s in sites_du_lieu(x["id"]) if not NOMS_ANGLAIS.search(s["name"])][:6]
+    sites = [s for s in sites_du_lieu(x["id"]) if not NOMS_ANGLAIS.search(s["name"])
+             and nom_compare(s["name"]) != nom_compare(nom)][:6]       # « À voir autour de Nosy Komba : Nosy Komba »
     acces = [a for a in acces_du_lieu(x["id"]) if a.get("depuis") and a.get("mode")]
     h, r, n = etablissements((x["id"],))
     resume = propre(filtrer(x.get("summary"), sans_chiffres=True, maxi=2, longueur=260))
@@ -1224,26 +1456,40 @@ def construire_lieu(cle: str, x: dict, nature: str, jour: date, interdites: set)
             images.append(("suite", {**p, "titre": full["name"]}, photo2))
             photos.append(photo2)
             break
-    if not 4 <= len(images) <= 5:
+    # pas assez d'images : les photos de la réserve regardées pour ce lieu (reserve-2026-11.json)
+    for t_res in titres_reserve(lien):
+        if len(images) >= 4:
+            break
+        ph_r = photo_reserve(t_res, interdites | {q["cle_photo"] for q in photos}, MINI_POST)
+        if ph_r:
+            photo_r = suffixe_photo(ph_r, len(images) + 1)
+            images.append(("suite", {**p, "titre": nom}, photo_r))
+            photos.append(photo_r)
+    if not mini_images <= len(images) <= 5:
         return None
     if nature == "photo":                    # 00:00 en repli : l'affiche seule, le texte garde tout
         images, photos = images[:1], photos[:1]
-    paras = [resume or f"{nom}, {genre} de la région {x['region']}."]
-    if sites:
-        paras.append("👀 À voir autour, selon Diako : " + ", ".join(s["name"] for s in sites[:5]) + ".")
-    if len(adresses) >= 2:
-        paras.append("📌 Parmi les adresses référencées : " + ", ".join(n_ for n_, _ in adresses[:4]) + ".")
+    un = {"ville": "Une ville", "île": "Une île", "plage": "Une plage", "commune": "Une commune",
+          "zone touristique": "Une zone touristique"}.get(genre, f"Un {genre}")
+    situation = f"{un} de la région {x['region']}."
+    premiere = (phrases(resume) or [""])[0]
+    bref = premiere if premiere and len(premiere) <= 110 else situation
+    a_voir = ("À voir autour : " + liste_fr([s["name"] for s in sites[:5]]) + ".") if sites else ""
+    carnet = ("Côté adresses : " + ", ".join(n_ for n_, _ in adresses[:4]) + ".") if len(adresses) >= 2 else ""
+    route = ""
     if acces:
         a = acces[0]
-        paras.append(f"🚗 Depuis {a['depuis']} : {a['mode']}"
-                     + (f", environ {a['duration_h']:g} h" if a.get("duration_h") else "") + " (fiche d'accès Diako).")
-    if h or r:
-        paras.append(f"🏨 Sur place, Diako référence {nombre(h)} hôtels et {nombre(r)} restaurants "
-                     f"(fiches publiées, relevé le {horodatage()}).")
-    utm = utm_de(cle)
-    cta = f"Où dormir et où manger à {nom}" if (h or r) else f"{nom} sur Diako"
-    texte = composer("📍", nom, p["mg"], emoji, paras, gabarit("mg-q-lieu", nom=nom), cta, lien_complet(lien, utm),
-                     photos, hashtags(nom, x["region"]))
+        route = (f"Depuis {a['depuis']} : {a['mode']}"
+                 + (f", environ {a['duration_h']:g} h" if a.get("duration_h") else "") + ".")
+    ouvertures = [f"{p['mg']}.", gabarit("mg-q-lieu", nom=nom), f"Direction {nom}.", f"{nom}, vous connaissez ?"]
+    base = resume or situation
+    sur_place = offre(h, r, cle)
+    corps = {"court": [f"{o} {bref}" for o in ouvertures],
+             "moyen": [assembler(f"{o} {base}", a_voir or sur_place) for o in ouvertures],
+             "long": [assembler(f"{o} {base}", a_voir, carnet, route, sur_place) for o in ouvertures]}
+    texte = composer("lieu", cle, corps, lien, photos, (nom, x["region"]),
+                     appel=f"Où dormir et où manger à {nom}" if (h or r) else "",
+                     question=QUESTIONS_FR[alea("q-lieu", cle) % len(QUESTIONS_FR)])
     sources = {"lieu": f"Supabase places/{x['slug']}, lu le {horodatage()}",
                "photos": " · ".join(f"{q['titre']} ({q['auteur']}, {q['licence']})" for q in photos)}
     if sites:
@@ -1280,10 +1526,11 @@ def musique_du_jour(jour: date) -> dict:
     return ms[jour.toordinal() % len(ms)]
 
 
-def credit_musique(m: dict) -> str:
+def credit_musique(m: dict) -> str | None:
+    """Le crédit du morceau. Dans un texte court, seulement si la licence l'exige."""
     if m.get("attribution_requise"):
-        return m["attribution_texte"]
-    return f"{m['titre']} — {m['auteur']} ({m['licence']})"
+        return sans_cadratin(m["attribution_texte"])
+    return None if longueur() == "court" else f"{m['titre']}, {m['auteur']} ({m['licence']})"
 
 
 def candidats_reel_lieu() -> list[tuple[str, dict]]:
@@ -1303,6 +1550,34 @@ def construire_reel_lieu(cle: str, p: dict, nature: str, jour: date, interdites:
     photos = [ph for ph in _photos_choix(p["cle"]) if ph["cle_photo"] not in interdites][:5]
     if len(photos) < 4:
         return None
+    return reel_d_un_lieu(cle, p, photos, jour, "reel-lieu", None, f"choisies à l'œil pour la série 1 (choix/{p['cle']}.json)")
+
+
+def candidats_reel_reserve() -> list[tuple[str, dict]]:
+    return [(f"diako:reel:reserve:{slug_sur(r['cle'])}", r) for r in reserve().get("reels", [])]
+
+
+def construire_reel_reserve(cle: str, p: dict, nature: str, jour: date, interdites: set) -> Pub | None:
+    """Un reel monté avec les photos nouvelles de reserve-2026-11.json (regardées une à une, licence relue ici)."""
+    photos = []
+    for t in p["photos"]:
+        ph = photo_reserve(t, interdites | {q["cle_photo"] for q in photos}, MINI_REEL)
+        if ph:
+            photos.append(suffixe_photo(ph, len(photos) + 1))
+    if len(photos) < 4:
+        return None
+    table = {ph["rang"]: ph for ph in photos}
+
+    def resoudre(_cle: str, rang: int):
+        ph = table[rang]
+        return telecharger(ph, 3840), {"auteur": ph["auteur"], "licence": ph["licence"], "source": ph["source"],
+                                       "titre": ph["titre"]}
+
+    return reel_d_un_lieu(cle, p, photos[:5], jour, "reel-reserve", resoudre,
+                          "réserve de novembre 2026 (reserve-2026-11.json), regardées une à une")
+
+
+def reel_d_un_lieu(cle: str, p: dict, photos: list[dict], jour: date, type_: str, resolveur, provenance: str) -> Pub | None:
     lien = p["lien"]
     slug = lien.rsplit("/", 1)[-1]
     if lien.startswith("/lieu/"):
@@ -1329,32 +1604,35 @@ def construire_reel_lieu(cle: str, p: dict, nature: str, jour: date, interdites:
         if i == 1:
             pl |= {"texte": titre, "sous": p["ou"]}
         elif i == 2 and (h or r):
-            pl |= {"texte": f"{nombre(h)} hôtels · {nombre(r)} restaurants", "sous": "référencés sur Diako"}
+            pl |= {"texte": " · ".join(x for x in (f"{nombre(h)} hôtels" if h else "",
+                                                   f"{nombre(r)} restaurants" if r else "") if x), "sous": "sur Diako"}
         plans.append(pl)
     plans_txt = [accorder(x.get("texte", "")) for x in plans]
     for x, t in zip(plans, plans_txt):
         if t:
             x["texte"] = t
-    utm = utm_de(cle)
     fin = (f"Où dormir à {titre} ?<br>Tout est sur" if (h or r) else f"{titre} :<br>la fiche est sur")
-    r_def = {"cle": utm, "photos": p["cle"], "lieu": p["ou"], "accroche": titre, "musique": m["fichier"],
+    r_def = {"cle": cle_en_nom(cle), "photos": p["cle"], "lieu": p["ou"], "accroche": titre, "musique": m["fichier"],
              "lien": lien, "cta": "", "plans": plans, "fin": {"texte": fin}, "description": "", "hashtags": []}
-    paras = [resume or f"{titre}, {p['ou']}.", "Quelques secondes d'évasion, en photos libres de Wikimedia Commons. 🎬"]
-    if h or r:
-        paras.append(f"🏨 Sur place, Diako référence {nombre(h)} hôtels et {nombre(r)} restaurants "
-                     f"(fiches publiées, relevé le {horodatage()}).")
-    texte = composer("📍", f"{titre} en images", gabarit("mg-titre-reel"), p.get("emoji") or "🎬", paras,
-                     gabarit("mg-q-reel-lieu", nom=titre),
-                     f"Où dormir et où manger à {titre}" if (h or r) else f"{titre} sur Diako",
-                     lien_complet(lien, utm, reel=True), photos, hashtags(titre, p["ou"].split("·")[-1].strip()),
-                     musique=credit_musique(m))
-    sources = {"photos": f"choisies à l'œil pour la série 1 (choix/{p['cle']}.json)",
+    situation = phrase(p.get("situation") or p["ou"].replace(" · ", ", "))
+    premiere = (phrases(resume) or [""])[0]
+    bref = premiere if premiere and len(premiere) <= 90 else situation
+    base = resume or situation
+    ouvertures = [gabarit("mg-q-reel-lieu", nom=titre), f"{gabarit('mg-titre-reel')}.", f"{titre}.",
+                  f"{titre}, vous connaissez ?"]
+    corps = {"court": [f"{o} {bref}" for o in ouvertures],
+             "moyen": [f"{o} {base}" for o in ouvertures],
+             "long": [assembler(f"{o} {base}", offre(h, r, cle)) for o in ouvertures]}
+    texte = composer(type_, cle, corps, lien, photos, (titre, p["ou"].split("·")[-1].strip()),
+                     musique=credit_musique(m), appel=f"Où dormir et où manger à {titre}" if (h or r) else "",
+                     question=QUESTIONS_FR[alea("q-reel", cle) % len(QUESTIONS_FR)])
+    sources = {"photos": provenance,
                "lieu": f"Supabase {('places' if lien.startswith('/lieu/') else 'attractions')}/{slug}, lu le {horodatage()}",
-               "musique": f"{m['fichier']} — {m['licence']}"}
+               "musique": f"{m['fichier']}, {m['licence']}"}
     if h or r:
         sources[f"{h} hôtels, {r} restaurants"] = f"Supabase pages (is_published, {slug} et ses quartiers), lu le {horodatage()}"
-    return Pub(cle=cle, type="reel-lieu", lien=lien, texte=texte, images=[], photos=photos, sources=sources,
-               gabarits=["mg-titre-reel", "mg-q-reel-lieu"], reel=True, reel_def=r_def, resolveur=None,
+    return Pub(cle=cle, type=type_, lien=lien, texte=texte, images=[], photos=photos, sources=sources,
+               gabarits=["mg-titre-reel", "mg-q-reel-lieu"], reel=True, reel_def=r_def, resolveur=resolveur,
                chiffres={"hotels": h, "restaurants": r}, region=region)
 
 
@@ -1425,9 +1703,8 @@ def candidats_reel_region() -> list[tuple[str, dict]]:
     return [(f"diako:reel:region:{slug_sur(r)}", {"region": r}) for r in regions()]
 
 
-def construire_reel_liste(cle: str, sujets: list[dict], accroche: str, puce: str, fin: str, titre: str,
-                          gid_q: str, nom_q: str, emoji: str, lien: str, cta: str, tags: list[str],
-                          type_: str, jour: date, para_intro: str) -> Pub:
+def construire_reel_liste(cle: str, sujets: list[dict], accroche: str, puce: str, fin: str, ouvertures: list[str],
+                          gid_q: str, lien: str, cta: str, tags: tuple, type_: str, jour: date, sous_titre: str) -> Pub:
     m = musique_du_jour(jour)
     photos = [suffixe_photo(s["photo"], i + 1) for i, s in enumerate(sujets)]
     plans = []
@@ -1436,7 +1713,6 @@ def construire_reel_liste(cle: str, sujets: list[dict], accroche: str, puce: str
         if i > 0:
             pl |= {"texte": s["nom"], "sous": s["sous"]}
         plans.append(pl)
-    utm = utm_de(cle)
     table = {i + 1: ph for i, ph in enumerate(photos)}
 
     def resoudre(_cle: str, rang: int):
@@ -1444,15 +1720,16 @@ def construire_reel_liste(cle: str, sujets: list[dict], accroche: str, puce: str
         return telecharger(ph, 3840), {"auteur": ph["auteur"], "licence": ph["licence"], "source": ph["source"],
                                        "titre": ph["titre"]}
 
-    r_def = {"cle": utm, "photos": "editeur", "lieu": puce, "accroche": accroche, "musique": m["fichier"],
+    r_def = {"cle": cle_en_nom(cle), "photos": "editeur", "lieu": puce, "accroche": accroche, "musique": m["fichier"],
              "lien": lien, "cta": "", "plans": plans, "fin": {"texte": fin}, "description": "", "hashtags": []}
-    ordre = "Dans l'ordre de la vidéo : " + " · ".join(f"{s['nom']} ({s['sous']})" for s in sujets) + "."
-    texte = composer("📍", titre, gabarit("mg-titre-reel"), emoji, [para_intro, ordre], gabarit(gid_q, nom=nom_q)
-                     if "{nom}" in GABARITS_MG[gid_q][0] else gabarit(gid_q), cta,
-                     lien_complet(lien, utm, reel=True), photos, tags, musique=credit_musique(m))
-    sources = {"sujets": " · ".join(f"{s['nom']} ({s['lien']})" for s in sujets) + f" — Supabase, lu le {horodatage()}",
+    noms = liste_fr([s["nom"] for s in sujets])
+    corps = {"court": [f"{o} {sous_titre}".strip() for o in ouvertures],
+             "moyen": [assembler(f"{o} {sous_titre}".strip(), f"On y voit {noms}.") for o in ouvertures],
+             "long": [assembler(o, f"{sous_titre} On y voit {noms}.") for o in ouvertures]}
+    texte = composer(type_, cle, corps, lien, photos, tags, musique=credit_musique(m), appel=cta)
+    sources = {"sujets": " · ".join(f"{s['nom']} ({s['lien']})" for s in sujets) + f", Supabase, lu le {horodatage()}",
                "photos": "couvertures libres de la base, auteur et licence relus sur Commons",
-               "musique": f"{m['fichier']} — {m['licence']}"}
+               "musique": f"{m['fichier']}, {m['licence']}"}
     return Pub(cle=cle, type=type_, lien=lien, texte=texte, images=[], photos=photos, sources=sources,
                gabarits=["mg-titre-reel", gid_q], reel=True, reel_def=r_def, resolveur=resoudre, chiffres={})
 
@@ -1490,11 +1767,10 @@ def construire_reel_region(cle_base: str, d: dict, nature: str, jour: date, inte
     pub = construire_reel_liste(
         cle, choisis, accroche=(f"{region} en {n} lieux" if rang == 1 else f"{region}, encore {n} lieux"),
         puce=choisis[0]["nom"], fin="Ces lieux ont leur fiche<br>sur",
-        titre=f"{choisis[0]['nom']}, {choisis[1]['nom']}… la région {region} en {n} lieux",
-        gid_q="mg-q-reel-region", nom_q=region, emoji="🎬", lien=lien, cta=cta,
-        tags=hashtags(region, "Madagascar"), type_="reel-region", jour=jour,
-        para_intro=f"{len(choisis)} lieux de la région {region}, en photos libres de Wikimedia Commons. "
-                   f"Lequel connaissez-vous ? 🎬")
+        ouvertures=[gabarit("mg-q-reel-region", nom=region), f"{choisis[0]['nom']}, {choisis[1]['nom']}…",
+                    f"La région {region}, en {n} lieux."],
+        gid_q="mg-q-reel-region", lien=lien, cta=cta, tags=(region, "Madagascar"), type_="reel-region", jour=jour,
+        sous_titre=f"{n} lieux de la région {region}. Lequel connaissez-vous ?")
     pub["region"] = region
     return pub
 
@@ -1525,10 +1801,107 @@ def construire_reel_plats(cle_base: str, d: dict, nature: str, jour: date, inter
     return construire_reel_liste(
         cle, choisis, accroche="5 plats malgaches à goûter", puce="Cuisine malgache",
         fin="Ces plats ont leur fiche<br>sur",
-        titre=f"{choisis[0]['nom']}, {choisis[1]['nom']}… 5 plats malgaches à goûter", gid_q="mg-q-reel-plats",
-        nom_q="", emoji="😋", lien="/plats", cta="Tous les plats malgaches sur Diako",
-        tags=hashtags("CuisineMalgache", "Sakafo"), type_="reel-plats", jour=jour,
-        para_intro="Cinq plats de la cuisine malgache, en photos libres de Wikimedia Commons. 😋")
+        ouvertures=[gabarit("mg-q-reel-plats"), f"{choisis[0]['nom']}, {choisis[1]['nom']}…", "Cinq plats à goûter."],
+        gid_q="mg-q-reel-plats", lien="/plats", cta="Tous les plats malgaches sur Diako",
+        tags=("CuisineMalgache", "Sakafo"), type_="reel-plats", jour=jour,
+        sous_titre="Cinq plats de la cuisine malgache. Vous commencez par lequel ?")
+
+
+# ───────────────────────── réserve de novembre 2026 (photos nouvelles, regardées une à une) ─────────────────────────
+
+@functools.lru_cache(maxsize=1)
+def reserve() -> dict:
+    """reserve-2026-11.json : des titres Commons et ce que montre la photo. L'auteur, la licence et la taille ne sont
+    pas recopiés : ils se relisent sur Commons à chaque fabrication (photo_depuis refuse ce qui n'est plus libre)."""
+    return _lire_json(ICI / "reserve-2026-11.json", {})
+
+
+def photo_reserve(titre: str, interdites: set, mini: int) -> dict | None:
+    source = "https://commons.wikimedia.org/wiki/" + titre.replace(" ", "_")
+    if cle_photo(source) in interdites:
+        return None
+    ph, _ = photo_depuis(source, infos_photos([titre]).get(titre), mini)
+    return ph
+
+
+def titres_reserve(lien: str) -> list[str]:
+    return list((reserve().get("couvertures") or {}).get(lien) or [])
+
+
+def photo_couverture(lien: str, src: str, interdites: set) -> dict | None:
+    """La couverture de la base ; si elle est trop petite ou déjà employée, celle de la réserve."""
+    t = titre_commons(src)
+    if t and cle_photo(src) not in interdites:
+        ph, _ = photo_depuis(src, infos_photos([t]).get(t), MINI_POST)
+        if ph:
+            return ph
+    for t_res in titres_reserve(lien):
+        ph = photo_reserve(t_res, interdites, MINI_POST)
+        if ph:
+            return ph
+    return None
+
+
+# ───────────────────────── devinette et sondage (seulement si Andry a validé leurs phrases) ─────────────────────────
+
+def candidats_devinette() -> list[tuple[str, dict]]:
+    if not format_pret("devinette"):
+        return []
+    return [(f"diako:devinette:{slug_sur(d['cle'])}", d) for d in reserve().get("devinettes", [])]
+
+
+def construire_devinette(cle: str, d: dict, nature: str, jour: date, interdites: set) -> Pub | None:
+    """Une photo jamais employée, sans le nom du lieu ; la réponse est dans la fiche, pour Andry (GRILLE §3)."""
+    ph = photo_reserve(d["photo"], interdites, MINI_POST)
+    if not ph:
+        return None
+    photo = suffixe_photo(ph, 1)
+    gids = [g for g in ("d-q-aiza", "d-q-anarana") if g in GABARITS_MG]
+    gid = gids[graine("devinette", cle) % len(gids)]
+    question = gabarit(gid)
+    indice = f"Un indice : la région {d['region']}."
+    p = p_affiche(question, "Devinette", indice, "Devinette", "🔎", "🔎", "/")
+    corps = {"court": [f"{question}\n\n{indice}"],
+             "moyen": [f"{question}\n\n{indice} Vous avez reconnu ?"],
+             "long": [f"{question}\n\n{indice} Le nom, en commentaire."]}
+    texte = composer("devinette", cle, corps, None, [photo], ("Madagascar",))
+    return Pub(cle=cle, type="devinette", lien="/", texte=texte, images=[("affiche_photo", p, photo)], photos=[photo],
+               sources={"photo": f"réserve de novembre 2026, {ph['titre']}, {ph['auteur']}, {ph['licence']}",
+                        "lieu": f"{d['nom']} ({d['lien']})"},
+               gabarits=[gid], reel=False, chiffres={}, region=d["region"],
+               reponse={"nom": d["nom"], "lien": d["lien"]})
+
+
+SONDAGES = (
+    {"cle": "mer-foret-montagne", "gid": "d-lazao", "fr": "Mer, forêt ou montagne ?"},
+    {"cle": "est-ouest", "gid": "d-lazao", "fr": "Côte est ou côte ouest ?"},
+    {"cle": "nord-sud", "gid": "d-lazao", "fr": "Le Nord, le Sud ou les Hautes Terres ?"},
+    {"cle": "ile-parc-ville", "gid": "d-lazao", "fr": "Une île, un parc ou une ville ?"},
+    {"cle": "route-avion", "gid": "d-lazao", "fr": "Plutôt un endroit où l'on arrive en taxi-brousse, ou par avion ?"},
+    {"cle": "nosy-be", "gid": "d-q-tiana", "nom": "Nosy Be", "fr": "Nager, marcher, manger, ou ne rien faire du tout ?"},
+    {"cle": "morondava", "gid": "d-q-tiana", "nom": "Morondava", "fr": "Les baobabs au lever du soleil, ou la plage ?"},
+    {"cle": "antsirabe", "gid": "d-q-tiana", "nom": "Antsirabe", "fr": "Les lacs, les thermes, ou un tour en pousse-pousse ?"},
+    {"cle": "toliara", "gid": "d-q-tiana", "nom": "Toliara", "fr": "La mer, ou la route du Sud ?"},
+    {"cle": "antsiranana", "gid": "d-q-tiana", "nom": "Antsiranana", "fr": "La baie, la mer d'Émeraude, ou la montagne d'Ambre ?"},
+)
+
+
+def candidats_sondage() -> list[tuple[str, dict]]:
+    if not format_pret("sondage"):
+        return []
+    return [(f"diako:sondage:{s['cle']}", s) for s in SONDAGES if s["gid"] in GABARITS_MG]
+
+
+def construire_sondage(cle: str, s: dict, nature: str, jour: date, interdites: set) -> Pub | None:
+    """Une affiche typographique, sans photo ni chiffre : la question en malgache, le choix en français."""
+    question = gabarit(s["gid"], nom=s["nom"]) if s.get("nom") else gabarit(s["gid"])
+    p = p_affiche(question, "Madagascar", s["fr"], "Sondage", "🗳️", "🗳️", "/")
+    corps = {"court": [f"{question}\n\n{s['fr']}"],
+             "moyen": [f"{question}\n\n{s['fr']} On lit tout."],
+             "long": [f"{question}\n\n{s['fr']} Dites-le en commentaire."]}
+    texte = composer("sondage", cle, corps, None, [], (s.get("nom", ""), "Madagascar"))
+    return Pub(cle=cle, type="sondage", lien="/", texte=texte, images=[("affiche_typo", p)], photos=[],
+               sources={"sondage": "question fixe, aucune donnée"}, gabarits=[s["gid"]], reel=False, chiffres={})
 
 
 # ───────────────────────── choix du contenu ─────────────────────────
@@ -1546,7 +1919,18 @@ FAMILLES = {
     # banc du 28/10 : avec la réserve de 30, les 20:00 du 02/12 et du 03/12 restaient vides (code 2 =
     # créneau laissé vide par l'éditeur) ; ce recours ne garde que les 10 prochains sujets de posts
     "reel-region-serre": (candidats_reel_region, functools.partial(construire_reel_region, horizon=HORIZON_SERRE)),
+    "reel-reserve": (candidats_reel_reserve, construire_reel_reserve),
+    # banc du 09/11 : à partir du 29/11 il ne restait que des plats pour les créneaux de lieu ; un lieu qui n'a que
+    # 3 images (affiche + 2 cartes) passe avant : la variété compte plus que le carrousel de 4
+    "lieu-leger": (candidats_lieu, functools.partial(construire_lieu, mini_images=3)),
+    "devinette": (candidats_devinette, construire_devinette),
+    "sondage": (candidats_sondage, construire_sondage),
 }
+
+# GRILLE-2026-11.md §3, sur 14 créneaux (00:00 et 18:00 sur sept jours) : Tanàna 3, lieu ou site 4, plat 2,
+# devinette 2, sondage 2, événement 1.
+PLAN_NON_REEL = ("ville", "lieu", "plat", "devinette", "site", "sondage", "ville", "lieu", "evenement", "site",
+                 "devinette", "ville", "plat", "sondage")
 
 
 def tourner(base: list[str], jour: date) -> list[str]:
@@ -1555,14 +1939,23 @@ def tourner(base: list[str], jour: date) -> list[str]:
 
 
 def ordre_familles(nature: str, heure: str, jour: date) -> list[str]:
-    if nature == "photo" or (nature == "album" and heure < "12:00"):
-        return tourner(["evenement", "plat", "site"], jour) + ["lieu"]
-    if nature == "album":
-        return tourner(["ville", "lieu"], jour) + ["site-album"]
     if nature == "reel":
         # le reel « plats » prend 5 photos de plats d'un coup : en dernier recours seulement
-        return tourner(["reel-lieu", "reel-region"], jour) + ["reel-plats", "reel-region-serre"]
-    raise Rien(f"nature « {nature} » non prise en charge par la page Di'ako (photo, album, reel)")
+        return tourner(["reel-lieu", "reel-region"], jour) + ["reel-reserve", "reel-plats", "reel-region-serre"]
+    if nature not in ("photo", "album"):
+        raise Rien(f"nature « {nature} » non prise en charge par la page Di'ako (photo, album, reel)")
+    prevu = PLAN_NON_REEL[(jour.toordinal() * 2 + (0 if heure < "12:00" else 1)) % len(PLAN_NON_REEL)]
+    if prevu in ("devinette", "sondage"):
+        if not format_pret(prevu):
+            prevu = None                    # phrases pas encore validées : le créneau passe au format suivant
+        elif nature == "album":
+            if heure in ("00:00", "18:00"):
+                raise Rien(f"{prevu} : format « photo », l'éditeur redemande une photo")
+            prevu = None                    # 20:00 en repli album : le plan n'a pas de photo ici
+    # les replis gardent la série 3 pour la fin : elle doit s'étaler, pas se consommer
+    alterne = ["plat", "lieu-leger"] if (jour.toordinal() + (0 if heure < "12:00" else 1)) % 2 else ["lieu-leger", "plat"]
+    replis = [f for f in tourner(["lieu", "site"], jour) + alterne + ["evenement", "ville"] if f != prevu]
+    return ([prevu] if prevu else []) + replis
 
 
 REPORTS_MAX = 3
@@ -1592,6 +1985,8 @@ def choisir(nature: str, heure: str, jour: date, registre: Registre) -> Pub:
                     continue
                 pub = construire(cle, sujet, nature, jour, interdites)
             vus += 1
+            if pub and defauts_anti_ia(pub["texte"]):    # un mot d'atelier venu de la base : on passe au sujet suivant
+                continue
             if pub and pub["cle"] not in registre.cles:
                 pub["famille"] = fam
                 if pub.get("region") not in proches:
@@ -1610,27 +2005,18 @@ def choisir(nature: str, heure: str, jour: date, registre: Registre) -> Pub:
 
 def gardes_texte(pub: Pub, registre: Registre) -> list[str]:
     t = pub["texte"]
-    erreurs = []
-    if t.split(" ", 1)[0] not in ICONES:
-        erreurs.append("le texte ne commence pas par l'icône de sa rubrique")
-    if f"{SITE}/" not in t:
-        erreurs.append("aucun lien vers diako.fonenako.mg")
-    if f"utm_content={utm_de(pub['cle'])}" not in t:
-        erreurs.append("utm_content absent ou faux")
+    erreurs = defauts_anti_ia(t)
     if TEL.search(t):
         erreurs.append(f"numéro de téléphone : {TEL.search(t).group(0)}")
     if MAIL.search(t):
         erreurs.append(f"adresse mail : {MAIL.search(t).group(0)}")
-    der = t.splitlines()[-1].split()
-    if not der or der[0] != "#Diako" or len(der) != 5 or not all(h.startswith("#") for h in der):
-        erreurs.append("la dernière ligne doit porter 5 hashtags, #Diako en tête")
+    n_tags = len(re.findall(r"(?<!\S)#\w+", t))
+    if n_tags > 3:
+        erreurs.append(f"{n_tags} mots-clés (3 au plus)")
     if re.search(r"\{[^}]*\}", t):
         erreurs.append("gabarit non rempli dans le texte")
-    if not 300 <= len(t) <= 2000:
-        erreurs.append(f"longueur {len(t)} hors de 300 à 2 000 caractères")
-    q = next((l for l in t.splitlines() if l.startswith("🙋")), "")
-    if q[2:].strip().startswith("Efa ") and " ve " not in q:
-        erreurs.append("question fermée malgache sans « ve »")
+    if not 30 <= len(t) <= 2000:
+        erreurs.append(f"longueur {len(t)} hors de 30 à 2 000 caractères")
     for autre in registre.textes:
         if autre and len(os.path.commonprefix([t, autre])) >= 60:
             erreurs.append("commence comme une publication déjà faite (60 caractères)")
@@ -1654,7 +2040,7 @@ def passer_verifier(sortie: Path, medias: list[str], pub: Pub, jour: date) -> st
     """verifier.py en SOUS-PROCESSUS (il lit sys.argv à l'import), sur une copie au format de l'atelier."""
     tmp = Path(tempfile.mkdtemp(prefix="verif-diako-"))
     try:
-        d = tmp / f"{jour.isoformat()}-{utm_de(pub['cle'])}"
+        d = tmp / f"{jour.isoformat()}-{cle_en_nom(pub['cle'])}"
         d.mkdir()
         for k, m in enumerate(medias):
             shutil.copyfile(sortie / m, d / ("affiche-fil.png" if k == 0 else f"fil-{k + 1}.png"))
@@ -1662,7 +2048,7 @@ def passer_verifier(sortie: Path, medias: list[str], pub: Pub, jour: date) -> st
         (d / "fiche.json").write_text(json.dumps({"photos": [
             {"rang": ph["rang"], "auteur": ph["auteur"], "licence": ph["licence"], "source": ph["source"]}
             for ph in pub["photos"]]}, ensure_ascii=False), encoding="utf-8")
-        r = subprocess.run([sys.executable, str(ICI / "verifier.py"), "--sortie", str(tmp)], capture_output=True,
+        r = subprocess.run([sys.executable, str(ICI / "verifier.py"), "--sortie", str(tmp), "--texte-libre"], capture_output=True,
                            text=True, encoding="utf-8", errors="replace",
                            env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=300)
         sortie_txt = (r.stdout or "") + (r.stderr or "")
@@ -1691,6 +2077,15 @@ def sonder_mp4(f: Path) -> dict:
 
 def avec_fichier(ph: dict) -> dict:
     return {**ph, "fichier": telecharger(ph, 2000)}
+
+
+def sans_atelier(html: str) -> str:
+    """Les cartes de la série 3 datent leurs chiffres à la minute et parlent de « référentiel » : personne n'écrit
+    cela sur une image (GRILLE §4-5). Le correctif vit ici : les séries déjà publiées gardent leur gabarit."""
+    html = re.sub(r"Référentiel Diako, ([\d  ]+) noms de lieux<br>\s*relevé le [^<]*", r"\1 noms de lieux sur Diako", html)
+    html = re.sub(r"Fiches d'établissements référencées dans le référentiel Diako,<br>\s*relevé le [^.<]*\.\s*", "", html)
+    return html.replace("Affiche typographique Diako — aucune photo", "Di'ako") \
+               .replace("Illustration typographique Diako — aucune photo", "Di'ako")
 
 
 def rendre_images(pub: Pub, sortie: Path) -> list[str]:
@@ -1722,7 +2117,7 @@ def rendre_images(pub: Pub, sortie: Path) -> list[str]:
             else:
                 raise Refus(f"sorte d'image inconnue : {sorte}")
             dest = sortie / f"{i}.png"
-            f2.rendre(page, html, dest, att)
+            f2.rendre(page, sans_atelier(html), dest, att)
             noms.append(dest.name)
         nav.close()
     from PIL import Image
@@ -1769,6 +2164,7 @@ def lire_quand(jour: str, heure: str) -> datetime:
 
 
 def fabriquer(a: argparse.Namespace) -> int:
+    phrases_validees()
     verifier_gabarits()
     jour = date.fromisoformat(a.jour)
     sortie_dt = lire_quand(a.jour, a.heure)
@@ -1791,15 +2187,40 @@ def fabriquer(a: argparse.Namespace) -> int:
         raise
 
 
+def signes_autour(voisines: list[dict], jour: date, heure: str) -> dict:
+    """Le premier signe des publications d'avant et d'après, et, par format, celui qu'il ne faut pas faire revenir :
+    il a déjà ouvert les deux dernières publications du format (GRILLE §4-7)."""
+    moi = (jour.isoformat(), heure)
+    fiches = sorted((((f.get("jour"), f.get("heure")), f.get("texte") or "", (f.get("famille") or "").replace("-leger", ""))
+                     for f in voisines if f.get("jour") and f.get("heure") and f.get("texte")
+                     and (f.get("jour"), f.get("heure")) != moi), key=lambda x: x[0])
+    avant = [x for x in fiches if x[0] < moi]
+    apres = [x for x in fiches if x[0] > moi]
+    out: dict = {"voisins": set()}
+    if avant:
+        out["voisins"].add(premier_signe(avant[-1][1]))
+    if apres:
+        out["voisins"].add(premier_signe(apres[0][1]))
+    for fmt in {x[2] for x in avant if x[2]}:
+        der = [x for x in avant if x[2] == fmt][-2:]
+        if len(der) == 2 and premier_signe(der[0][1]) == premier_signe(der[1][1]):
+            out[fmt] = {premier_signe(der[0][1])}
+    return out
+
+
 def _fabriquer(a: argparse.Namespace, jour: date, sortie_dt: datetime, quand: datetime, sortie: Path) -> int:
-    registre = Registre(charger_deja(a.deja), fiches_voisines(sortie))
+    voisines = fiches_voisines(sortie)
+    registre = Registre(charger_deja(a.deja), voisines)
+    ALLURE.update(jour=jour, heure=a.heure, signes=signes_autour(voisines, jour, a.heure),
+                  l1_vues={(f.get("texte") or "").splitlines()[0].strip() for f in voisines if f.get("texte")})
     pub = choisir(a.nature, a.heure, jour, registre)
     erreurs = gardes_texte(pub, registre)
     if erreurs:
         raise Refus(f"{pub['cle']} : " + " ; ".join(erreurs))
     controles = [f"clé jamais employée sur la page ({len(registre.cles)} au registre) : OK",
                  f"photos jamais employées ({len(pub['photos'])}) : OK",
-                 "texte (icône, lien, utm, 5 hashtags, sans téléphone ni mail, « ve », début distinct) : OK",
+                 "texte (aucun utm, aucun tiret cadratin, aucun mot d'atelier, 3 mots-clés au plus, sans téléphone ni mail, "
+                 "début distinct) : OK",
                  "gabarits malgaches (alphabet, « ve ») : OK"]
     ecart_h = (sortie_dt - quand).total_seconds() / 3600
     if ecart_h > 30:
@@ -1830,49 +2251,37 @@ def _fabriquer(a: argparse.Namespace, jour: date, sortie_dt: datetime, quand: da
         "chiffres": pub.get("chiffres") or {}, "sans_rendu": bool(a.sans_rendu),
         "region": pub.get("region"),
     }
+    if pub.get("reponse"):                      # devinette : pour qu'Andry puisse donner la réponse en commentaire
+        fiche["reponse"] = pub["reponse"]
     _ecrire_json(sortie / "fiche.json", fiche)
     print(f"{a.jour} {a.heure} {a.nature:6} {pub['famille']:12} {pub['cle']}  ({len(medias)} média(s))")
     return 0
 
 
 def controler(a: argparse.Namespace) -> int:
+    """Commande facultative du contrat (l'éditeur ne l'appelle pas aujourd'hui). Sans utm, une publication se
+    reconnaît à l'adresse qu'elle porte ; sans adresse, ou sur /evenements et /plats, on ne sait pas : code 4."""
     texte = Path(a.texte_fichier).read_text(encoding="utf-8")
-    m = re.search(r"utm_content=([\w-]+)", texte)
+    m = re.search(re.escape(SITE) + r"(/[\w/-]+)", texte)
     if not m:
-        print("utm_content absent : je ne sais pas de quelle publication il s'agit")
+        print("aucune adresse dans le texte : je ne sais pas de quelle publication il s'agit")
         return 4
-    cle = cle_de_utm(m.group(1))
+    chemin = m.group(1)
     quand = datetime.fromisoformat(a.quand).replace(tzinfo=TZ)
     jour = quand.date()
-    morceaux = cle.split(":")
-    if len(morceaux) < 3 or morceaux[0] != PAGE:
-        print(f"clé inconnue : {cle}")
-        return 4
-    sorte = morceaux[1]
     try:
-        if sorte == "reel":
-            print("reel : le texte ne porte aucun chiffre périssable")
-            return 0
-        if sorte == "evenement":
-            e = next((x for x in evenements() if slug_sur(x["slug"]) == morceaux[2]), None)
-            if not e:
-                print("l'événement n'est plus publié dans la base")
-                return 3
-            raison = evenement_admis(e, jour)
-            if raison:
-                print(f"l'événement n'est plus juste le {jour} : {raison}")
-                return 3
-            return 0
-        fam = {"plat": "plat", "site": "site", "ville": "ville", "lieu": "lieu"}.get(sorte)
-        if not fam:
-            print(f"sorte inconnue : {sorte}")
+        trouves = []
+        for c, p in candidats_ville():
+            if p.get("lien") == chemin:
+                trouves.append(("ville", c, p))
+        for fam, prefixe in (("lieu", "/lieu/"), ("site", "/site/"), ("plat", "/plat/")):
+            if chemin.startswith(prefixe):
+                trouves += [(fam, c, s) for c, s in FAMILLES[fam][0]() if s.get("slug") == chemin[len(prefixe):]]
+        if not trouves:
+            print(f"{chemin} : je ne sais pas de quelle publication il s'agit")
             return 4
-        cands, construire = FAMILLES[fam]
-        sujet = next((s for c, s in cands() if c == cle), None)
-        if sujet is None:
-            print("le sujet n'est plus dans la base (ou plus publié)")
-            return 3
-        pub = construire(cle, sujet, "photo", jour, set())
+        fam, cle, sujet = trouves[0]
+        pub = FAMILLES[fam][1](cle, sujet, "photo", jour, set())
         if pub is None:
             print("le sujet ne remplit plus les conditions de publication")
             return 3
@@ -1880,20 +2289,21 @@ def controler(a: argparse.Namespace) -> int:
         print(f"lecture impossible : {e}")
         return 4
 
-    def nombres(t: str) -> list[int]:
-        corps = "\n".join(l for l in t.splitlines() if not l.startswith(("👉", "#", "📷", "🎵")))
-        corps = re.sub(r"relevé le [\d/]+ à [\d:]+", "", corps)
-        return [int(x.replace(" ", "")) for x in re.findall(r"(?<![\d/:])\d{1,3}(?: \d{3})*(?![\d/:])", corps)]
+    def compte_dans(t: str, mot: str) -> int | None:
+        x = re.search(r"(?<![\d/:])(\d{1,3}(?: \d{3})*) " + mot, t)
+        return int(x.group(1).replace(" ", "")) if x else None
 
-    ancien, neuf = nombres(texte), nombres(pub["texte"])
-    if len(ancien) != len(neuf):
-        print(f"les chiffres ont changé de forme : {ancien} -> {neuf}")
-        return 3
-    for x, y in zip(ancien, neuf):
+    constats = []
+    neuf = pub.get("chiffres") or {}
+    for mot, champ in (("hôtel", "hotels"), ("restaurant", "restaurants")):
+        x, y = compte_dans(texte, mot), neuf.get(champ)
+        if x is None or y is None:
+            continue
         if abs(x - y) > max(1, round(0.10 * max(x, y))):
-            print(f"chiffre périmé : {x} dans le texte, {y} dans la base aujourd'hui")
+            print(f"chiffre périmé : {x} {mot}s dans le texte, {y} dans la base aujourd'hui")
             return 3
-    print("juste : " + (", ".join(f"{x}->{y}" for x, y in zip(ancien, neuf)) or "aucun chiffre"))
+        constats.append(f"{x}->{y}")
+    print("juste : " + (", ".join(constats) or "aucun chiffre"))
     return 0
 
 

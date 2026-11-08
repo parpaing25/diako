@@ -37,8 +37,11 @@ SORTIE = ICI / (sys.argv[sys.argv.index("--sortie") + 1] if "--sortie" in sys.ar
 AUTRES_SERIES = [d for d in (ICI / "sortie", ICI / "sortie2", ICI / "sortie3")
                  if d != SORTIE and d.exists()]
 ICONES = {"📍", "🧭", "📖", "📅", "🎭", "🍲", "🎶", "📜", "🙏"}
+# Éditeur du jour, depuis le 08/11/2026 (GRILLE-2026-11.md §4) : ni icône imposée, ni utm, ni 5 hashtags,
+# et une publication sur trois environ sans lien. Les autres contrôles restent (images, crédits, téléphone, mail).
+TEXTE_LIBRE = "--texte-libre" in sys.argv
 
-TEL = re.compile(r"(?<!\d)(?:\+?261[\s.]?|0)3[2-9](?:[\s.]?\d){7}(?!\d)")
+TEL =re.compile(r"(?<!\d)(?:\+?261[\s.]?|0)3[2-9](?:[\s.]?\d){7}(?!\d)")
 MAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 HORS_ALPHABET = re.compile(r"[cquwxç]", re.I)
 # noms propres et mots étrangers admis dans les lignes malgaches
@@ -107,30 +110,32 @@ def verifier() -> int:
         else:
             texte = f.read_text(encoding="utf-8").strip()
             textes[cle] = texte
-            if texte.split(" ", 1)[0] not in ICONES:
-                r.append("le texte ne commence pas par l'icône de sa rubrique suivie du titre")
-            if f"https://diako.fonenako.mg/" not in texte:
-                r.append("aucun lien vers diako.fonenako.mg")
-            if f"utm_content={cle}" not in texte:
-                r.append(f"le lien ne porte pas utm_content={cle}")
+            if not TEXTE_LIBRE:
+                if texte.split(" ", 1)[0] not in ICONES:
+                    r.append("le texte ne commence pas par l'icône de sa rubrique suivie du titre")
+                if f"https://diako.fonenako.mg/" not in texte:
+                    r.append("aucun lien vers diako.fonenako.mg")
+                if f"utm_content={cle}" not in texte:
+                    r.append(f"le lien ne porte pas utm_content={cle}")
             if TEL.search(texte):
                 r.append(f"numéro de téléphone : {TEL.search(texte).group(0)}")
             if MAIL.search(texte):
                 r.append(f"adresse mail : {MAIL.search(texte).group(0)}")
-            derniere = texte.splitlines()[-1].split()
-            if not derniere or derniere[0] != "#Diako" or len(derniere) != 5 or not all(h.startswith("#") for h in derniere):
-                r.append("la dernière ligne doit porter 5 hashtags, #Diako en tête")
-            question = next((l for l in texte.splitlines() if "🙋" in l), "")
-            if question.startswith("Efa ") and " ve " not in question:
-                r.append("question fermée malgache sans la particule « ve »")
-            mg_lignes = [texte.splitlines()[0].split(" — ", 1)[-1]]
-            if SORTIE.name in ("sortie", "sortie3"):   # séries 1 et 3 : la question est en
-                                               # malgache ; série 2 : en français
-                mg_lignes.append(question)
-            etrangers = sorted({w for l in mg_lignes for w in re.findall(r"[\w'’]+", l.lower())
-                                if HORS_ALPHABET.search(w) and w.strip("'’") not in NOMS and not w.isdigit()})
-            if etrangers:
-                a.append(f"mots hors alphabet malgache dans le malgache : {', '.join(etrangers)}")
+            if not TEXTE_LIBRE:
+                derniere = texte.splitlines()[-1].split()
+                if not derniere or derniere[0] != "#Diako" or len(derniere) != 5 or not all(h.startswith("#") for h in derniere):
+                    r.append("la dernière ligne doit porter 5 hashtags, #Diako en tête")
+                question = next((l for l in texte.splitlines() if "🙋" in l), "")
+                if question.startswith("Efa ") and " ve " not in question:
+                    r.append("question fermée malgache sans la particule « ve »")
+                mg_lignes = [texte.splitlines()[0].split(" — ", 1)[-1]]
+                if SORTIE.name in ("sortie", "sortie3"):   # séries 1 et 3 : la question est en
+                                                   # malgache ; série 2 : en français
+                    mg_lignes.append(question)
+                etrangers = sorted({w for l in mg_lignes for w in re.findall(r"[\w'’]+", l.lower())
+                                    if HORS_ALPHABET.search(w) and w.strip("'’") not in NOMS and not w.isdigit()})
+                if etrangers:
+                    a.append(f"mots hors alphabet malgache dans le malgache : {', '.join(etrangers)}")
             if len(texte) > 2000:
                 a.append(f"texte long : {len(texte)} caractères")
         etat = "REFUS" if r else ("ALERTE" if a else "OK")

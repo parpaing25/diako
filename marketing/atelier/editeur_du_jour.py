@@ -79,6 +79,7 @@ import fabriquer2 as f2  # noqa: E402  — affiche photo / typographique, carte 
 import fabriquer3 as f3  # noqa: E402  — affiche « mot », cartes sens / noms / chiffres, remplir()
 import chiffres3 as c3   # noqa: E402  — VILLES, MOTIFS (sys.argv n'est lu que dans son main)
 import commons           # noqa: E402  — api(), infos(), UA (sys.argv n'est lu que sous __main__)
+import cartes_editeur as ce  # noqa: E402  — cartes de carrousel de l'éditeur (studio du 02/12/2026)
 
 PAGE = "diako"
 TZ = timezone(timedelta(hours=3))                    # Madagascar
@@ -89,6 +90,14 @@ MINI_POST, MINI_REEL = 1600, 1600                     # plus grand côté de l'o
 TEL =re.compile(r"(?<!\d)(?:\+?261[\s.]?|0)3[2-9](?:[\s.]?\d){7}(?!\d)")
 MAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 HORS_ALPHABET = re.compile(r"[cquwxç]", re.I)
+# 14/12/2026 (demande du jour : « plus de photos, pas plus IA ») : les publications d'origine de la page qui ont marché
+# (albums photos + récit, médiane 100 à 230 par mois jusqu'en avril 2026, contre 1 pour les cartes de l'éditeur en
+# novembre-décembre) reviennent EN PREMIER sur les albums de 00:00 et 18:00. Liste, textes et photos regardées :
+# reprises.json (curation du 14/12, photos préparées à côté) ; liste vide ou absente = le créneau suit l'ordre habituel.
+REPRISES = Path(os.environ.get("DIAKO_REPRISES") or (Path.home() / "bots-hub" / "data" / "diako-reprises" /
+                                                     "reprises.json"))
+REPRISE_HEURES = ("00:00", "18:00")
+REPRISE_ECART_JOURS = 4
 
 # ───────────────────────── gabarits malgaches (relecture : editeur-mg-a-relire.md) ─────────────────────────
 # Écrits UNE fois. Seules les données entre accolades s'y insèrent (noms propres).
@@ -173,6 +182,11 @@ FAMILLE_PLAT = {"laoka": "Un laoka : ce que l'on mange avec le riz.", "riz": "Un
                 "dessert": "Un dessert.", "boisson": "Une boisson.", "soupe": "Une soupe.",
                 "grillade": "Une grillade.", "fruit-de-mer": "Un plat de la mer.",
                 "mofo": "Un mofo : les beignets et galettes de la rue malgache."}
+# Studio du 02/12/2026 : « Un plat de la mer. » occupait seul une carte. La famille devient le sur-titre de la carte
+# de description ; seul le mofo garde sa phrase d'explication, en note (celle du laoka tombait sous un poivre).
+KICKER_PLAT = {"laoka": "Laoka", "riz": "Plat de riz", "dessert": "Dessert", "boisson": "Boisson", "soupe": "Soupe",
+               "grillade": "Grillade", "fruit-de-mer": "Plat de la mer", "mofo": "Mofo"}
+MODE_ACCES = {"goudron": "route goudronnée"}
 MOIS_FR = ["", "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
            "novembre", "décembre"]
 MOIS_NUM = {m: i for i, m in enumerate(MOIS_FR) if m} | {"fevrier": 2, "aout": 8, "decembre": 12}
@@ -655,11 +669,14 @@ class Registre:
         self.photos_editeur.discard("")
         self.textes = [f.get("texte") or "" for f in voisines]
         self.regions_datees = []
+        self.reprises_datees = []          # (jour, clé) des reprises déjà posées : l'écart entre deux mêmes lieux
         for f in list(deja) + list(voisines):
             try:
                 if f.get("region"):
                     self.regions_datees.append((date.fromisoformat(f["jour"]), f["region"]))
-            except (TypeError, ValueError):
+                if str(f.get("cle") or "").startswith("reprise:"):
+                    self.reprises_datees.append((date.fromisoformat(f["jour"]), f["cle"]))
+            except (TypeError, ValueError, KeyError):
                 continue
 
     def regions_proches(self, jour: date) -> set:
@@ -1114,9 +1131,9 @@ def construire_evenement(cle: str, e: dict, nature: str, jour: date, interdites:
     images = [("affiche_photo", p, photo) if photo else ("affiche_typo", p)]
     if nature == "album":
         if periode:
-            images.append(("carte", p, f"Quand ?\n\n{periode}"))
+            images.append(("carte", p, periode, {"kicker": "Quand ?"}))
         if resume:
-            images.append(("carte", p, resume))
+            images.append(("carte", p, resume, {"kicker": p["ou"]}))
     sources |= {"événement": f"Supabase events/{e['slug']} (is_published, mois={e.get('mois')}), lu le {horodatage()}",
                 "période": f"citée telle quelle depuis events.periode ({e.get('confiance') or 'confiance non dite'})"}
     if e.get("source"):
@@ -1185,9 +1202,16 @@ def construire_plat(cle: str, d: dict, nature: str, jour: date, interdites: set)
                      question=QUESTIONS_PLAT[alea("q-plat", cle) % len(QUESTIONS_PLAT)])
     images = [("affiche_photo", p, photo)]
     if nature == "album":
+        # le nom malgache LU dans la base (dishes.name_mg), en grand : aucune phrase nouvelle. Pas quand le nom français
+        # le contient déjà (« Poivre voatsiperifery » / « Voatsiperifery » : la carte ne dirait rien)
+        if gid_q == "mg-q-plat" and nom_compare(nom_mg) not in nom_compare(nom):
+            images.append(("nom_mg", p, {"mg": nom_mg, "fr": nom}))
         if desc:
-            images.append(("carte", p, desc[:1].upper() + desc[1:]))
-        if infos:
+            # « Sans viande ni poisson » reste dans le texte : en sur-titre, il coiffait « … avec du kitoza » (vary sosoa)
+            kicker = KICKER_PLAT.get(d.get("family") or "") if fam else None
+            note = fam if fam and d.get("family") == "mofo" else None
+            images.append(("carte", p, desc[:1].upper() + desc[1:], {"kicker": kicker, "note": note}))
+        elif infos:
             images.append(("carte", p, " ".join(infos)))
     return Pub(cle=cle, type="plat", lien=lien, texte=texte, images=images, photos=[photo],
                sources={"plat": f"Supabase dishes/{d['slug']}, lu le {horodatage()}",
@@ -1253,7 +1277,7 @@ def construire_site(cle: str, a: dict, nature: str, jour: date, interdites: set)
                      question=QUESTIONS_FR[alea("q-site", cle) % len(QUESTIONS_FR)])
     images = [("affiche_photo", p, photo)]
     if nature == "album":
-        images.append(("carte", p, desc))
+        images.append(("carte", p, desc, {"kicker": p["ou"]}))
     sources = {"site": f"Supabase attractions/{a['slug']} (is_published), lu le {horodatage()}",
                "photo": f"{ph['titre']}, {ph['auteur']}, {ph['licence']}"}
     if h or r:
@@ -1348,7 +1372,7 @@ def construire_ville(cle: str, p0: dict, nature: str, jour: date, interdites: se
         elif c["k"] == "chiffres":
             images.append(("chiffres", p, ch))
         elif c["k"] == "fait":
-            images.append(("carte", p, f3.remplir(c["t"], ctx)))
+            images.append(("carte", p, f3.remplir(c["t"], ctx), {"kicker": p.get("ou")}))
         else:
             return None
     if not 4 <= len(images) <= 5:
@@ -1404,6 +1428,22 @@ def candidats_lieu() -> list[tuple[str, dict]]:
     return [(f"diako:lieu:{slug_sur(x['slug'])}", x) for x in out]
 
 
+def duree(h: float) -> str:
+    """1.5 -> « 1,5 h » ; 0.4 -> « 25 min » (arrondi à 5 min)."""
+    if h < 1:
+        return f"{max(5, int(round(h * 60 / 5)) * 5)} min"
+    return f"{h:g} h".replace(".", ",")
+
+
+def liste_adresses(nom: str, adresses) -> dict:
+    """Le titre dit le genre quand il est le même pour toutes (« Où manger à … ») : « (restaurant) » répété six fois
+    sur la carte du 01/12 faisait liste de machine. L'étiquette n'apparaît que si les genres se mélangent."""
+    genres = {g for _, g in adresses}
+    titre = (f"Où manger à {nom}" if genres == {"restaurant"} else f"Où dormir à {nom}" if genres == {"hôtel"}
+             else f"Où dormir, où manger à {nom}")
+    return {"titre": titre, "lignes": [(n, g if len(genres) > 1 else None) for n, g in adresses]}
+
+
 def construire_lieu(cle: str, x: dict, nature: str, jour: date, interdites: set, mini_images: int = 4) -> Pub | None:
     src = x.get("cover_source") or ""
     ph = photo_couverture(f"/lieu/{x['slug']}", src, interdites)
@@ -1425,20 +1465,19 @@ def construire_lieu(cle: str, x: dict, nature: str, jour: date, interdites: set,
     adresses = adresses_du_lieu((x["id"],)) if (h or r) else ()
     cartes = []
     if sites:
-        cartes.append(("carte", p, "À voir autour :\n\n" + "\n".join(f"· {s['name']}" for s in sites)))
+        cartes.append(("liste", p, {"titre": f"À voir autour de {nom}", "lignes": [(s["name"], None) for s in sites]}))
     if h or r:
         cartes.append(("chiffres", p, ch))
     if len(adresses) >= 2:
-        cartes.append(("carte", p, "Quelques adresses sur Diako :\n\n"
-                       + "\n".join(f"· {nom_a} ({genre_a})" for nom_a, genre_a in adresses)))
+        cartes.append(("liste", p, liste_adresses(nom, adresses)))
     if acces:
         lignes = []
         for a in acces[:3]:
-            d = f", environ {a['duration_h']:g} h" if a.get("duration_h") else ""
-            lignes.append(f"· depuis {a['depuis']} : {a['mode']}{d}")
-        cartes.append(("carte", p, "Y aller, selon Diako :\n\n" + "\n".join(lignes)))
+            d = f" · environ {duree(a['duration_h'])}" if a.get("duration_h") else ""
+            lignes.append((f"Depuis {a['depuis']}", MODE_ACCES.get(a["mode"], a["mode"]) + d))
+        cartes.append(("liste", p, {"titre": "Y aller", "lignes": lignes}))
     if resume:
-        cartes.append(("carte", p, resume))
+        cartes.append(("carte", p, resume, {"kicker": p["ou"]}))
     images = [("affiche_photo", p, photo), *cartes[:3]]
     # une seconde photo : la couverture d'un site rattaché, si elle est libre et jamais employée
     photos = [photo]
@@ -1479,8 +1518,8 @@ def construire_lieu(cle: str, x: dict, nature: str, jour: date, interdites: set,
     route = ""
     if acces:
         a = acces[0]
-        route = (f"Depuis {a['depuis']} : {a['mode']}"
-                 + (f", environ {a['duration_h']:g} h" if a.get("duration_h") else "") + ".")
+        route = (f"Depuis {a['depuis']} : {MODE_ACCES.get(a['mode'], a['mode'])}"
+                 + (f", environ {duree(a['duration_h'])}" if a.get("duration_h") else "") + ".")
     ouvertures = [f"{p['mg']}.", gabarit("mg-q-lieu", nom=nom), f"Direction {nom}.", f"{nom}, vous connaissez ?"]
     base = resume or situation
     sur_place = offre(h, r, cle)
@@ -1961,8 +2000,60 @@ def ordre_familles(nature: str, heure: str, jour: date) -> list[str]:
 REPORTS_MAX = 3
 
 
+# ── 00:00 et 18:00 · reprises des publications d'origine de la page (14/12/2026) ──
+
+def candidats_reprise() -> list[tuple[str, dict]]:
+    d = _lire_json(REPRISES, {}) or {}
+    return [(r["cle"], r) for r in sorted(d.get("reprises") or [], key=lambda r: r.get("rang", 0)) if r.get("cle")]
+
+
+def construire_reprise(cle: str, r: dict, nature: str, jour: date, interdites: set) -> Pub | None:
+    """Son texte tel quel (tiret cadratin déjà remplacé à la curation), ses photos telles quelles : aucune carte, aucun
+    rendu. Une photo absente ou déjà employée par l'éditeur écarte la publication : on ne la recompose pas."""
+    if nature != "album":
+        return None
+    photos = []
+    for k, ph in enumerate(r.get("photos") or [], 1):
+        f = Path(ph.get("fichier") or "")
+        if not f.is_file():
+            return None
+        source = f"reprise/{ph.get('sha1') or f.name}.jpg"
+        if cle_photo(source) in interdites:
+            return None
+        photos.append({"rang": k, "titre": f"{r.get('lieu', 'Di’ako')} {k}", "auteur": "Di'ako",
+                       "licence": "publication Di'ako d'origine", "source": source, "cle_photo": cle_photo(source),
+                       "fichier": str(f)})
+    texte = (r.get("texte") or "").strip()
+    if len(photos) < 2 or not texte:
+        return None
+    return Pub(cle=cle, type="album", lien=None, texte=texte, images=[("brute", ph["fichier"]) for ph in photos],
+               photos=photos, gabarits=[], reel=False, region=r.get("lieu"),
+               sources={"reprise d'une publication d'origine de la page": r.get("texte_fichier"),
+                        "score à sa sortie (réactions + 3 × commentaires + 5 × partages)": r.get("score_historique"),
+                        "dernière sortie": r.get("derniere_sortie")})
+
+
 def choisir(nature: str, heure: str, jour: date, registre: Registre) -> Pub:
     raisons = []
+    if nature == "album" and heure in REPRISE_HEURES:
+        interdites = registre.photos_interdites(False)
+        cands = candidats_reprise()
+        # le socle (00:00) se remplit 29 jours d'avance et 18:00 au jour le jour : l'ordre des rangs ne suffit plus à
+        # espacer un même lieu. Un lieu déjà posé à moins de REPRISE_ECART_JOURS de ce jour passe après les autres.
+        lieu_de = {c: r.get("lieu") for c, r in cands}
+        proches = {lieu_de.get(c) for j, c in registre.reprises_datees
+                   if abs((j - jour).days) < REPRISE_ECART_JOURS} - {None}
+        for cle, r in [x for x in cands if x[1].get("lieu") not in proches] + \
+                      [x for x in cands if x[1].get("lieu") in proches]:
+            if cle in registre.cles:
+                continue
+            pub = construire_reprise(cle, r, nature, jour, interdites)
+            # pas de liste MOTS_ATELIER ici : elle vise les textes FABRIQUÉS ; « Découvrez », « niché au cœur de »
+            # sont dans 20 des textes d'origine, ceux qui ont le mieux marché (Toliara 3 954), repris tels quels à la demande
+            if pub and "utm_" not in pub["texte"]:
+                pub["famille"] = "reprise"
+                return pub
+        raisons.append("reprise : liste épuisée ou absente")
     # Rendu du 28/10 : ville d'Antananarivo à 18:00, Rova d'Antananarivo à 20:00, Analamanga le lendemain.
     # Une région montrée la veille, le jour même ou le lendemain passe après les autres (REPORTS_MAX
     # sujets de plus essayés au plus) ; si la famille n'a rien d'autre, elle reste permise.
@@ -2005,18 +2096,22 @@ def choisir(nature: str, heure: str, jour: date, registre: Registre) -> Pub:
 
 def gardes_texte(pub: Pub, registre: Registre) -> list[str]:
     t = pub["texte"]
-    erreurs = defauts_anti_ia(t)
+    # 14/12/2026 : une reprise est un texte d'ORIGINE de la page, déjà publié : ses mots-clés, sa longueur et ses tournures
+    # (« Découvrez », « niché au cœur de » : la liste d'atelier vise les textes FABRIQUÉS) restent les siens ;
+    # téléphone, mail, utm et tiret cadratin restent gardés.
+    reprise = pub.get("famille") == "reprise"
+    erreurs = [e for e in defauts_anti_ia(t) if not (reprise and e.startswith("mot interdit"))]
     if TEL.search(t):
         erreurs.append(f"numéro de téléphone : {TEL.search(t).group(0)}")
     if MAIL.search(t):
         erreurs.append(f"adresse mail : {MAIL.search(t).group(0)}")
     n_tags = len(re.findall(r"(?<!\S)#\w+", t))
-    if n_tags > 3:
+    if n_tags > 3 and not reprise:
         erreurs.append(f"{n_tags} mots-clés (3 au plus)")
     if re.search(r"\{[^}]*\}", t):
         erreurs.append("gabarit non rempli dans le texte")
-    if not 30 <= len(t) <= 2000:
-        erreurs.append(f"longueur {len(t)} hors de 30 à 2 000 caractères")
+    if not 30 <= len(t) <= (5000 if reprise else 2000):
+        erreurs.append(f"longueur {len(t)} hors de 30 à {'5 000' if reprise else '2 000'} caractères")
     for autre in registre.textes:
         if autre and len(os.path.commonprefix([t, autre])) >= 60:
             erreurs.append("commence comme une publication déjà faite (60 caractères)")
@@ -2104,14 +2199,18 @@ def rendre_images(pub: Pub, sortie: Path) -> list[str]:
                 html, att = f2.html_affiche_typo(p, logo), 400
             elif sorte == "affiche_mot":
                 html, att = f3.html_affiche_mot(p, spec[2], logo), 400
-            elif sorte == "carte":
-                html, att = f2.html_carte(p, spec[2], i, total, logo), 300
+            elif sorte == "carte":       # studio 02/12 : plus de guillemet sur le logo, un sur-titre (spec[3])
+                html, att = ce.html_texte(p, spec[2], i, total, logo, **(spec[3] if len(spec) > 3 else {})), 300
+            elif sorte == "liste":
+                html, att = ce.html_liste(p, spec[2], i, total, logo), 300
+            elif sorte == "nom_mg":
+                html, att = ce.html_nom_mg(p, spec[2], i, total, logo), 300
             elif sorte == "sens":
                 html, att = f3.html_carte_sens(p, spec[2], i, total, logo), 300
             elif sorte == "noms":
                 html, att = f3.html_carte_noms(p, spec[2], spec[3], i, total, logo), 300
-            elif sorte == "chiffres":
-                html, att = f3.html_carte_chiffres(p, spec[2], i, total, logo), 300
+            elif sorte == "chiffres":    # studio 02/12 : aucune case « 0 hôtels »
+                html, att = ce.html_chiffres(p, spec[2], i, total, logo), 300
             elif sorte == "suite":
                 html, att = f2.html_photo_suite(p, avec_fichier(spec[2]), i, total, logo), 200
             else:
@@ -2222,6 +2321,9 @@ def _fabriquer(a: argparse.Namespace, jour: date, sortie_dt: datetime, quand: da
                  "texte (aucun utm, aucun tiret cadratin, aucun mot d'atelier, 3 mots-clés au plus, sans téléphone ni mail, "
                  "début distinct) : OK",
                  "gabarits malgaches (alphabet, « ve ») : OK"]
+    if pub["famille"] == "reprise":       # texte d'origine de la page : ses mots-clés et son malgache restent les siens
+        controles[2:4] = ["texte d'origine tel quel (aucun utm, aucun tiret cadratin, sans téléphone ni mail, début "
+                          "distinct ; ses tournures gardées) : OK"]
     ecart_h = (sortie_dt - quand).total_seconds() / 3600
     if ecart_h > 30:
         controles.append(f"⚠ fabriqué {ecart_h:.0f} h avant la sortie (contrat : 30 h au plus)")
@@ -2231,6 +2333,13 @@ def _fabriquer(a: argparse.Namespace, jour: date, sortie_dt: datetime, quand: da
             nom, info = rendre_reel(pub, sortie)
             controles.append(f"reel {info['largeur']}×{info['hauteur']} {info['video']} + {info['audio']}, "
                              f"{info['duree']:.1f} s : OK")
+    elif pub["famille"] == "reprise":
+        # ses photos telles quelles (préparées à la curation : 2 048 px au plus, sans EXIF), aucune carte rendue
+        medias = [f"{i}.jpg" for i in range(1, len(pub["photos"]) + 1)]
+        if not a.sans_rendu:
+            for i, ph in enumerate(pub["photos"], 1):
+                shutil.copyfile(ph["fichier"], sortie / f"{i}.jpg")
+            controles.append(f"{len(medias)} photo(s) d'origine, regardées à l'œil le 14/12/2026, sans rendu : OK")
     else:
         medias = [f"{i}.png" for i in range(1, len(pub["images"]) + 1)]
         if not a.sans_rendu:
